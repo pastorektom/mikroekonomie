@@ -14,7 +14,7 @@ export const SYMBOLS = [
 ];
 
 // Panel znaků se ukazuje jen u odpovědí, které se píšou (ne u výběru z možností).
-export const TEXT_KINDS = new Set(['number', 'expression', 'table', 'list']);
+export const TEXT_KINDS = new Set(['number', 'expression', 'table', 'list', 'parts']);
 
 export function symbolsFor() {
   return SYMBOLS;
@@ -91,6 +91,18 @@ export function createAnswerInput(doc, spec, { onSubmit } = {}) {
     const o = optionInput(doc, 'radio', [{ id: 'true', text: 'Pravda' }, { id: 'false', text: 'Nepravda' }], 'Pravda, nebo nepravda?', { onSubmit });
     part = { ...o, getValue: () => { const c = o.checked()[0]; return c === undefined ? null : c === 'true'; } };
     empty = () => part.getValue() === null;
+  } else if (kind === 'parts') {
+    const inputs = [];
+    const box = h(doc, 'div', { class: 'parts-list', role: 'group', 'aria-label': 'Odpovědi po částech' });
+    for (const p of v) {
+      const input = mathField(doc, { 'aria-label': p.label, placeholder: 'Číslo' });
+      bindEnter(input, onSubmit);
+      inputs.push(input);
+      box.appendChild(h(doc, 'label', { class: 'part-row' }, [h(doc, 'span', { class: 'part-label', text: p.label }), input]));
+    }
+    part = { el: box, inputs, getValue: () => inputs.map((i) => i.value) };
+    // stačí vyplnit aspoň jednu část: chybějící se označí jako nesprávné
+    empty = () => inputs.every((i) => i.value.trim() === '');
   } else if (kind === 'table' && Array.isArray(v) && Array.isArray(v[0])) {
     part = matrixInput(v.length, v[0].length, doc, { onSubmit });
   } else if (kind === 'list') {

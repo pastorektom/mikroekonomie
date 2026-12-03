@@ -1,6 +1,6 @@
 // Obrazovka Procvičování: zadání, pole pro odpověď, kontrola, zápis pokusu.
 // Závislosti (check, record, navigate, rng, now) lze podstrčit přes opts kvůli testům.
-import { check as defaultCheck } from '../checker.js';
+import { check as defaultCheck, checkParts } from '../checker.js';
 import { recordAttempt } from '../progress.js';
 import { renderTex, renderText, h } from '../render.js';
 import { makeRng, randomSeed } from '../rng.js';
@@ -39,6 +39,7 @@ export function formatAnswer(problem) {
     return { tex: `\\begin{array}{${'c'.repeat(cols)}}${value.map((r) => r.map(num).join(' & ')).join(' \\\\ ')}\\end{array}` };
   }
   if (kind === 'whiteboard') return { text: 'Vzorový graf je vedle tvé kresby.' };
+  if (kind === 'parts') return { text: value.map((p) => `${p.label}: ${String(Math.round(p.value * 1000) / 1000).replace('.', ',')}`).join('\n') };
   if (Array.isArray(value)) return { text: value.map((x) => (Array.isArray(x) ? `(${x.join(', ')})` : String(x))).join('; ') };
   return { text: String(value ?? '') };
 }
@@ -89,7 +90,7 @@ export function mountPractice(el, topic, opts = {}) {
     return { get problem() { return null; }, destroy() {} };
   }
 
-  let selected = null; // null = všechny typy, FIXED_TYPE = příklady ze cvičení
+  let selected = types.some((t) => t.id === opts.type) ? opts.type : null; // null = všechny typy, FIXED_TYPE = příklady ze cvičení
   let fixed = [];
   let fixedIndex = -1;
   let problem = null;
@@ -243,6 +244,12 @@ export function mountPractice(el, topic, opts = {}) {
     const value = answerInput.getValue();
     const ms = now() - shownAt;
     const r = check(problem.answerSpec, value);
+    let partsText = '';
+    if (problem.answerSpec.kind === 'parts' && r.reason !== 'syntax') {
+      const marks = checkParts(problem.answerSpec, value);
+      answerInput.inputs.forEach((inp, i) => { const row = inp.closest('.part-row'); if (row) row.dataset.state = marks[i] ? 'ok' : 'bad'; });
+      partsText = ` Správně ${marks.filter(Boolean).length} z ${marks.length} částí.`;
+    }
     if (r.ok) {
       say('ok', problem.conclusion ? `${MESSAGES.correct} ${problem.conclusion}` : MESSAGES.correct);
       logWith(true, value, ms);
@@ -253,7 +260,7 @@ export function mountPractice(el, topic, opts = {}) {
     } else if (r.reason === 'unsupported') {
       say('hint', MESSAGES.unsupported);
     } else {
-      say('wrong', MESSAGES.wrong);
+      say('wrong', `${MESSAGES.wrong}${partsText}`);
       logWith(false, value, ms);
     }
   }
@@ -278,6 +285,11 @@ export function mountPractice(el, topic, opts = {}) {
     if (a.tex != null) renderTex(body, a.tex, { display: true });
     else body.textContent = a.text;
     revealBox.appendChild(body);
+    // U úloh po částech patří k výsledku i vzorový graf.
+    if (problem.answerSpec?.reference) {
+      const rv = h(doc, 'div', { class: 'reveal-viz', 'data-role': 'reveal-viz' });
+      if (drawViz(rv, problem.answerSpec.reference)) revealBox.appendChild(rv);
+    }
     revealBox.hidden = false;
     say('hint', `${problem.conclusion ? `${problem.conclusion} ` : ''}Výsledek je ukázaný. Zkus další příklad, nebo si ukaž postup.`);
     lock(true);

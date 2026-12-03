@@ -2,6 +2,7 @@
 // Struktura a konvence jako u tema02.js: theory + types, generate(rng) vrací příklad, solve(data) ho staví z dat.
 // Zdroje a úpravy proti knize (viz také testy): úkol ano/ne 8h je v knize chybně „ano“, příklad 9 má nekonzistentní
 // cenu produktu a rostoucí MP, takže se v generátorech nepřebírá.
+import { faktorTest } from './test-priklady.js';
 import {
   int, pick, shuffle, cz, czText, line, result, coef,
 } from './lib.js';
@@ -906,6 +907,9 @@ const theory = [
     viz: view([{ expr: '100 - 10*x', label: 'D', color: 'blue' }, vertical(6, 'S')], { axes: { x: 'T', y: 'R' }, points: [{ x: 6, y: 40, label: 'E', guides: true }] }),
     mistakes: ['Renta v ekonomii není jen nájem bytu. Je to cena půdy a také obecně platba faktoru nad nutné minimum (ekonomická renta).', 'Svislá je nabídka půdy jako celku, ne nabídka půdy pro jedno konkrétní využití.'] },
 ];
+
+// Příklad, o kterém vyučující řekl, že bude v zápočtovém testu, stojí na začátku nabídky.
+types.unshift(faktorTest);
 
 export default {
   id: 'faktory', title: 'Trhy výrobních faktorů', order: 7, theory, types,

@@ -18,6 +18,7 @@ export function correctInput(spec) {
   switch (spec.kind) {
     case 'number': return spec.unit === 'percent' ? `${spec.value} %` : String(spec.value);
     case 'list': return spec.value.map(String);
+    case 'parts': return spec.value.map((p) => String(p.value));
     default: return spec.value;
   }
 }

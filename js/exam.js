@@ -4,7 +4,7 @@
 // Zkouška: 20 b, minimum 12 b, 50 min (grafy, vztahy, definice, part 'zkouska'): A 19–20, B 17–18, C 15–16, D 13–14, E 12.
 // Ručně kreslené grafy se automaticky nehodnotí: student si je sám označí a do bodů a odhadu známky se
 // nezapočítávají, vykazují se zvlášť.
-import { check } from './checker.js';
+import { check, checkParts } from './checker.js';
 import { makeRng } from './rng.js';
 
 export const EXAMS = {
@@ -52,14 +52,26 @@ export function buildExam(kind, topics, rng) {
   if (!cfg) return [];
   const ready = [...topics]
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map((t) => ({ topic: t, types: shuffled(rng, (t.types || []).filter((ty) => partOf(ty) === kind)), next: 0 }))
+    .map((t) => ({ topic: t, types: shuffled(rng, (t.types || []).filter((ty) => partOf(ty) === kind && !ty.exam)), next: 0 }))
     .filter((t) => t.types.length > 0);
-  if (ready.length === 0) return [];
-  const count = Math.min(cfg.max, Math.max(cfg.count, ready.length));
+  // Typy s polem exam (příklady, o kterých vyučující řekl, že v testu budou) se zařadí vždy, s pevnými body.
+  const fixed = [];
+  for (const t of topics) {
+    for (const ty of t.types || []) {
+      if (ty.exam && partOf(ty) === kind) fixed.push({ ...ty.generate(makeRng(seedFrom(rng))), topic: t.id, type: ty.id, part: kind, points: ty.exam.points });
+    }
+  }
+  if (ready.length === 0 && fixed.length === 0) return [];
+  const fixedPoints = fixed.reduce((s, p) => s + p.points, 0);
+  const rest = cfg.max - fixedPoints;
+  const covered = new Set(fixed.map((p) => p.topic));
+  const slots = ready.filter((r) => !covered.has(r.topic.id)).concat(ready.filter((r) => covered.has(r.topic.id)));
+  const missing = ready.filter((r) => !covered.has(r.topic.id)).length;
+  const count = slots.length === 0 ? 0 : Math.min(rest, Math.max(cfg.count - fixed.length, missing));
   const problems = [];
   const seen = new Set();
   for (let i = 0; i < count; i++) {
-    const slot = ready[i % ready.length];
+    const slot = slots[i % slots.length];
     let problem = null;
     for (let attempt = 0; attempt < 8 && !problem; attempt++) {
       const type = slot.types[(slot.next + attempt) % slot.types.length];
@@ -70,9 +82,9 @@ export function buildExam(kind, topics, rng) {
     slot.next++;
     problems.push(problem);
   }
-  const base = Math.floor(cfg.max / count);
-  const extra = cfg.max - base * count;
-  return problems.map((p, i) => ({ ...p, part: kind, points: base + (i < extra ? 1 : 0) }));
+  const base = count ? Math.floor(rest / count) : 0;
+  const extra = count ? rest - base * count : 0;
+  return [...fixed, ...problems.map((p, i) => ({ ...p, part: kind, points: base + (i < extra ? 1 : 0) }))];
 }
 
 const hasValue = (v) => (typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) ? v.some((x) => (Array.isArray(x) ? x.some((y) => String(y).trim() !== '') : String(x).trim() !== '')) : typeof v === 'boolean');
@@ -90,10 +102,18 @@ export function scoreExam(kind, problems, answers) {
       return { ok, points: 0, self: true };
     }
     autoMax += p.points;
+    if (p.answerSpec?.kind === 'parts') {
+      const marks = checkParts(p.answerSpec, a?.value);
+      const good = marks.filter(Boolean).length;
+      const earned = marks.length ? Math.round((p.points * good / marks.length) * 10) / 10 : 0;
+      points += earned;
+      return { ok: good === marks.length && good > 0, points: earned, self: false };
+    }
     const ok = !!(a && hasValue(a.value) && check(p.answerSpec, a.value).ok);
     if (ok) points += p.points;
     return { ok, points: ok ? p.points : 0, self: false };
   });
+  points = Math.round(points * 10) / 10;
   const estimate = autoMax > 0 && cfg ? Math.round((points / autoMax) * cfg.max * 10) / 10 : null;
   const verdict = estimate === null ? null : gradeExam(kind, estimate);
   return {

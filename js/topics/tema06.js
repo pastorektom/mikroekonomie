@@ -7,6 +7,7 @@
 //  - 7.3 příklad 2c: zisk není 12,25, ale 5,25 (kniha zapomněla odečíst fixní náklady 7).
 //  - 7.3 příklad 5b: zisk je přesně 355 (kniha uvádí 354,6).
 // Úkoly C-d (7.2, kartel) a C-e (7.3, reklama) jsou sporné a v bance tvrzení nejsou.
+import { dominantniTest } from './test-priklady.js';
 import {
   int, pick, shuffle, cz, czText, line, result, coef,
 } from './lib.js';
@@ -992,6 +993,9 @@ const theory = [
     viz: view([{ expr: '16 - x', label: 'd', color: 'blue' }, { expr: '16 - 2*x', label: 'MR', color: 'green' }, { expr: '10', label: 'MC', color: 'chalk' }, { expr: '10 + 9/x', label: 'AC', color: 'warn' }], { domain: [0, 16], range: [0, 16], points: [{ x: 3, y: 13, label: 'LR', guides: true }] }),
     mistakes: ['V dlouhém období platí P = AC, ale ne P = MC jako v dokonalé konkurenci.', 'Nezaměňujte tečnu s průsečíkem: poptávka se AC dotýká a neprotíná ji.'] },
 ];
+
+// Příklad, o kterém vyučující řekl, že bude v zápočtovém testu, stojí na začátku nabídky.
+types.unshift(dominantniTest);
 
 export default {
   id: 'nedokonala-konkurence', title: 'Nedokonalá konkurence', order: 6, theory, types,

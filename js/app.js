@@ -167,6 +167,15 @@ function liveMarket() {
   return box;
 }
 
+function testPick(topicId, typeId, title, points) {
+  return h(doc, 'div', { class: 'test-pick' }, [
+    h(doc, 'strong', { text: title }),
+    h(doc, 'span', { class: 'test-points', text: points }),
+    h(doc, 'a', { class: 'btn btn-primary', href: routeHref(topicId, 'procvicovani', { type: typeId }), text: 'Procvičit' }),
+    h(doc, 'a', { class: 'btn btn-quiet', href: routeHref(topicId, 'postup', { type: typeId }), text: 'Ukázat postup' }),
+  ]);
+}
+
 function viewHome(main) {
   main.appendChild(h(doc, 'header', { class: 'hero' }, [
     h(doc, 'h1', { text: APP_NAME }),
@@ -186,6 +195,12 @@ function viewHome(main) {
       h(doc, 'div', { class: 'big' }, ['12', h(doc, 'span', { text: ' z 20 bodů' })]),
       h(doc, 'p', { text: 'Grafy, vztahy a definice ze všech témat, 50 minut.' }),
     ]),
+  ]));
+
+  main.appendChild(h(doc, 'h2', { class: 'section-title', text: 'Příklady, které budou v zápočtovém testu' }));
+  main.appendChild(h(doc, 'div', { class: 'test-picks' }, [
+    testPick('nedokonala-konkurence', 'dominantni-test', 'Oligopol s dominantní firmou', '14 bodů'),
+    testPick('faktory', 'faktor-test', 'Optimum výrobního faktoru', '6 bodů'),
   ]));
 
   main.appendChild(h(doc, 'h2', { class: 'section-title', text: 'Témata' }));
@@ -348,7 +363,7 @@ function viewTopic(main, route) {
   if (route.tab === 'vyklad') renderTheory(body, topic);
   else if (route.tab === 'postup') viewPostup(body, topic, route.query);
   else {
-    const practice = mountPractice(body, topic);
+    const practice = mountPractice(body, topic, { type: route.query?.type });
     loadFixedProblems(topic.id).then((list) => { if (body.isConnected) practice.setFixed(list); });
   }
 }

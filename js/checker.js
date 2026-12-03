@@ -66,6 +66,28 @@ function checkTable(spec, input) {
   return wrong ? WRONG : OK;
 }
 
+// Úloha po částech: spec.value = [{ id, label, value, tol?, abs? }], vstup = pole textů ve stejném pořadí.
+// checkParts vrací správnost jednotlivých částí (pro částečné body a označení polí).
+export function checkParts(spec, input) {
+  return (spec?.value || []).map((part, i) => {
+    const s = Array.isArray(input) ? input[i] : undefined;
+    if (typeof s !== 'string' || s.trim() === '') return false;
+    const r = readNumber(s, part);
+    if (r.err) return false;
+    const want = Number(part.value);
+    return same(part.abs ? Math.abs(r.v) : r.v, part.abs ? Math.abs(want) : want, part.tol);
+  });
+}
+
+function checkAllParts(spec, input) {
+  if (!Array.isArray(input)) return SYNTAX;
+  for (const [i, part] of spec.value.entries()) {
+    const s = input[i];
+    if (typeof s === 'string' && s.trim() !== '' && readNumber(s, part).err === 'syntax') return SYNTAX;
+  }
+  return checkParts(spec, input).every(Boolean) ? OK : WRONG;
+}
+
 function checkList(spec, input) {
   if (!Array.isArray(input)) return SYNTAX;
   const got = [];
@@ -129,6 +151,7 @@ export function check(answerSpec, input) {
       case 'truefalse': return checkTrueFalse(answerSpec, input);
       case 'table': return checkTable(answerSpec, input);
       case 'list': return checkList(answerSpec, input);
+      case 'parts': return checkAllParts(answerSpec, input);
       default: return UNSUPPORTED;
     }
   } catch {

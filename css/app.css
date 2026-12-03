@@ -552,3 +552,19 @@ body[data-auth="login"] .shell { display: block; }
 .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 899px) { .theme-toggle .theme-name { display: none; } .theme-toggle { padding: 0 12px; } }
 @media (min-width: 900px) { .theme-slot { margin: 8px 0 0; padding: 0 10px; } }
+
+/* ---------- úlohy po částech ---------- */
+.parts-list { display: grid; gap: 10px; }
+.part-row { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-frame); background: var(--surface); border: 1.5px solid transparent; }
+.part-row[data-state="ok"] { border-color: var(--good); }
+.part-row[data-state="bad"] { border-color: var(--bad); }
+.part-label { font-weight: 600; font-size: var(--step--1); }
+.reveal-value { white-space: pre-line; }
+
+/* ---------- příklady z testu na domovské stránce ---------- */
+.test-picks { display: grid; gap: 12px; margin: 8px 0 28px; }
+@media (min-width: 640px) { .test-picks { grid-template-columns: 1fr 1fr; } }
+.test-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 16px 18px; border-radius: var(--radius-panel); background: color-mix(in srgb, var(--marker) 45%, var(--surface)); }
+.test-pick strong { flex: 1 1 100%; font-family: var(--font-head); font-size: var(--step-1); letter-spacing: -0.02em; line-height: 1.2; }
+.test-points { flex: 1 1 100%; font-weight: 650; font-size: var(--step--1); color: var(--ink-soft); }
+.test-pick .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
