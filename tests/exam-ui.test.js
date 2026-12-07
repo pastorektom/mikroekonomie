@@ -159,13 +159,29 @@ test('přehled: postup u chybné i kreslené úlohy se ukáže na místě a pat�
   click('finish');
   const buttons = [...el.querySelectorAll(`[data-role="review"] ${HOW}`)];
   assert.equal(buttons.length, 2);
-  buttons.forEach((b) => b.click());
-  assert.match(q('[data-role="wrong"]').textContent, /Začátek chybná/);
+  buttons[0].click(); // kreslené grafy jsou v přehledu první
   assert.match(el.querySelector('.exam-self').textContent, /Začátek kreslená/);
+  buttons[1].click();
+  assert.match(q('[data-role="wrong"]').textContent, /Začátek chybná/);
 });
 
 test('zkouška nanečisto: během testu postup k nahlédnutí není', () => {
   const { el, click } = setup({ kind: 'zkouska', problems: [withSteps(num(3), 'a')] });
   click('start');
   assert.equal(el.querySelector(HOW), null);
+});
+
+test('postup v testu je boční panel se zadáním, tlačítkem Zavřít a najednou je otevřený jen jeden', () => {
+  const { el, click } = setup({ problems: [withSteps(num(3), 'a'), withSteps(num(4), 'b')] });
+  click('start');
+  const panels = [...el.querySelectorAll('[data-q]')];
+  panels[0].querySelector(HOW).click();
+  const side = panels[0].querySelector('.side-panel');
+  assert.match(side.textContent, /Zadání[\s\S]*Kolik je 3\?/);
+  panels[1].querySelector(HOW).click();
+  assert.equal(side.textContent, '', 'předchozí panel se zavřel');
+  assert.equal(panels[0].querySelector(HOW).getAttribute('aria-expanded'), 'false');
+  panels[1].querySelector('[data-role="how-close"]').click();
+  assert.equal(panels[1].querySelector('.side-panel').textContent, '');
+  assert.equal(panels[1].querySelector(HOW).getAttribute('aria-expanded'), 'false');
 });

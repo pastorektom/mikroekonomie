@@ -44,7 +44,7 @@
 .board .katex .bc-warn { color: var(--board-warn); }
 /* výsledek: zvýrazňovač pod řádkem */
 .board .katex .bt-vysledek {
-  background: linear-gradient(transparent 52%, var(--marker) 52%, var(--marker) 94%, transparent 94%);
+  background: linear-gradient(transparent 52%, color-mix(in srgb, var(--marker) 45%, transparent) 52%, color-mix(in srgb, var(--marker) 45%, transparent) 94%, transparent 94%);
   padding: 0 0.2em; border-radius: 3px;
   color: var(--result-text, inherit);
 }

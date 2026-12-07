@@ -7,8 +7,7 @@ import { renderTex, renderText, h } from '../render.js';
 import { makeRng, randomSeed } from '../rng.js';
 import { createAnswerInput, symbolPanel, TEXT_KINDS } from './inputs.js';
 import { mountWhiteboard } from './whiteboard.js';
-import { mountStepper } from './stepper.js';
-import { stepVisual, disposeStepVisual } from '../viz/step.js';
+import { openSidePanel } from './sidepanel.js';
 import { formatAnswer } from './practice.js';
 import { drawViz, disposeViz } from '../viz/index.js';
 
@@ -36,7 +35,7 @@ export function mountExam(el, kind, opts = {}) {
   let clockEl = null;
   let positionEl = null;
   let dots = [];
-  let steppers = new Set(); // otevřené postupy, ať je jde uvolnit
+  let panel = null; // otevřený boční panel s postupem
   const peeked = new Set(); // úlohy, u kterých se během testu ukázal postup
 
   el.textContent = '';
@@ -45,29 +44,23 @@ export function mountExam(el, kind, opts = {}) {
     if (stopTick) { stopTick(); stopTick = null; }
   }
 
-  // Tlačítko, které na místě ukáže (a zase skryje) postup právě k tomuto zadání.
+  // Tlačítko, které otevře (a zase zavře) boční panel s postupem právě k tomuto zadání.
   function solutionToggle(p, onOpen) {
-    const slot = h(doc, 'div', { class: 'exam-how' });
-    let stepper = null;
+    const slot = h(doc, 'div', { class: 'side-panel' });
     const closed = 'Ukázat, jak se to řeší';
     const btn = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', 'data-role': 'how', 'aria-expanded': 'false', text: closed });
+    const mark = (isOpen) => {
+      btn.setAttribute('aria-expanded', String(isOpen));
+      btn.textContent = isOpen ? 'Skrýt postup' : closed;
+    };
     btn.addEventListener('click', () => {
-      if (stepper) {
-        stepper.destroy(); steppers.delete(stepper); stepper = null;
-      } else {
-        stepper = mountStepper(slot, p.solution, { renderStepVisual: stepVisual, disposeStepVisual });
-        steppers.add(stepper);
-        onOpen?.();
-      }
-      btn.setAttribute('aria-expanded', stepper ? 'true' : 'false');
-      btn.textContent = stepper ? 'Skrýt postup' : closed;
+      if (panel && btn.getAttribute('aria-expanded') === 'true') { panel.close(); return; }
+      panel?.close(); // vždy je otevřený jen jeden
+      panel = openSidePanel(slot, p, { onClose: () => { panel = null; mark(false); } });
+      mark(true);
+      onOpen?.();
     });
     return h(doc, 'div', { class: 'exam-how-wrap' }, [btn, slot]);
-  }
-
-  function closeSteppers() {
-    steppers.forEach((st) => st.destroy());
-    steppers = new Set();
   }
 
   // ---------- úvod ----------
@@ -175,7 +168,7 @@ export function mountExam(el, kind, opts = {}) {
     finished = true;
     finishedAt = now();
     stop();
-    closeSteppers();
+    panel?.close();
     boards.forEach((b) => b?.destroy());
     const answers = problems.map((p, i) => (p.answerSpec.kind === 'whiteboard' ? {} : { value: inputs[i].getValue() }));
     result = scoreExam(kind, problems, answers);
@@ -254,6 +247,6 @@ export function mountExam(el, kind, opts = {}) {
 
   return {
     get finished() { return finished; },
-    destroy() { stop(); closeSteppers(); boards.forEach((b) => b?.destroy()); panels.forEach((p) => disposeViz(p)); el.textContent = ''; },
+    destroy() { stop(); panel?.close(); boards.forEach((b) => b?.destroy()); panels.forEach((p) => disposeViz(p)); el.textContent = ''; },
   };
 }

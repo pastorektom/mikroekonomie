@@ -1,10 +1,10 @@
 // Obrazovka Procvičování: zadání, pole pro odpověď, kontrola, zápis pokusu.
-// Závislosti (check, record, navigate, rng, now) lze podstrčit přes opts kvůli testům.
+// Závislosti (check, record, rng, now) lze podstrčit přes opts kvůli testům.
 import { check as defaultCheck, checkParts } from '../checker.js';
 import { recordAttempt } from '../progress.js';
 import { renderTex, renderText, h } from '../render.js';
 import { makeRng, randomSeed } from '../rng.js';
-import { routeHref } from '../router.js';
+import { openSidePanel } from './sidepanel.js';
 import { createAnswerInput, symbolPanel, TEXT_KINDS } from './inputs.js';
 import { mountWhiteboard } from './whiteboard.js';
 import { drawViz, disposeViz } from '../viz/index.js';
@@ -80,7 +80,6 @@ export function mountPractice(el, topic, opts = {}) {
   const check = opts.check || defaultCheck;
   const record = opts.record || recordAttempt;
   const now = opts.now || (() => Date.now());
-  const navigate = opts.navigate || ((r) => { doc.defaultView.location.hash = routeHref(r.id, 'postup', r); });
   const nextSeed = opts.rng ? () => Math.floor(opts.rng() * 4294967296) >>> 0 : randomSeed;
   const types = Array.isArray(topic.types) ? topic.types : [];
   el.textContent = '';
@@ -99,6 +98,7 @@ export function mountPractice(el, topic, opts = {}) {
   let answerInput = null;
   let board = null;
   let boardBtn = null;
+  let panel = null; // otevřený boční panel s postupem
 
   let picker = types.length > 1 ? h(doc, 'div', { class: 'type-picker', role: 'group', 'aria-label': 'Typ příkladu' }) : null;
   const prompt = h(doc, 'div', { class: 'prompt' });
@@ -166,6 +166,7 @@ export function mountPractice(el, topic, opts = {}) {
     revealBox.hidden = true;
     disposeViz(revealBox);
     revealBox.textContent = '';
+    panel?.close();
     stepperSlot.textContent = '';
     toolsSlot.textContent = '';
     closeBoard();
@@ -333,7 +334,10 @@ export function mountPractice(el, topic, opts = {}) {
   revealBtn.addEventListener('click', reveal);
   nextBtn.addEventListener('click', newProblem);
   solutionBtn.addEventListener('click', () => {
-    if (problem) navigate({ id: topic.id, seed: problem.seed, type: problem.type });
+    if (panel) { panel.close(); return; }
+    if (!problem) return;
+    panel = openSidePanel(stepperSlot, problem, { onClose: () => { panel = null; solutionBtn.textContent = 'Ukaž postup'; } });
+    solutionBtn.textContent = 'Skrýt postup';
   });
 
   if (picker) {

@@ -113,10 +113,30 @@ test('Další příklad vytvoří nový příklad s jiným seedem', () => {
   assert.notEqual(p.problem.seed, s1);
 });
 
-test('Ukaž postup předá téma, seed a typ', () => {
-  const { p, nav, click } = setup();
+test('Ukaž postup otevře boční panel se zadáním a kroky, odpověď zůstane a nikam se neodchází', () => {
+  const { nav, q, type, click } = setup();
+  q('[data-role="type-a"]').click();
+  const zadani = q('.prompt').textContent.match(/\d+\+2/)[0];
+  type('7');
   click('solution');
-  assert.deepEqual(nav, [{ id: 't', seed: p.problem.seed, type: p.problem.type }]);
+  const panel = q('.side-panel');
+  assert.match(panel.textContent, /Zadání/);
+  assert.ok(panel.textContent.includes(zadani), 'panel ukazuje stejné zadání');
+  assert.match(panel.textContent, /Krok 1 z 1/);
+  assert.equal(q('[data-role="answer"] input').value, '7');
+  assert.equal(nav.length, 0);
+  assert.equal(q('[data-role="solution"]').textContent, 'Skrýt postup');
+  panel.querySelector('[data-role="how-close"]').click();
+  assert.equal(q('.side-panel').textContent, '');
+  assert.equal(q('[data-role="solution"]').textContent, 'Ukaž postup');
+});
+
+test('další příklad zavře boční panel s postupem', () => {
+  const { q, click } = setup();
+  click('solution');
+  click('next');
+  assert.equal(q('.side-panel').textContent, '');
+  assert.equal(q('[data-role="solution"]').textContent, 'Ukaž postup');
 });
 
 test('stejný seed dá stejný příklad (výběr typu je funkcí seedu)', () => {

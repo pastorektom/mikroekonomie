@@ -458,6 +458,28 @@ body[data-auth="login"] .shell { display: block; }
 .practice-buttons .btn { flex: 1 1 9rem; }
 .practice-more { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .practice-stepper:empty { display: none; }
+
+/* Boční panel s postupem: na širokém displeji vpravo, na úzkém dole; stránka mu uhne, ať jde dál psát. */
+.side-panel:empty { display: none; }
+.side-panel {
+  position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: 55vh; height: 55dvh;
+  overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 20px;
+  background: var(--paper); border-top: 2px solid var(--line); box-shadow: 0 -8px 24px rgb(0 0 0 / 0.2);
+}
+.side-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; background: var(--paper); }
+.side-head h2 { margin: 0; font-family: var(--font-head); font-size: var(--step-1); letter-spacing: -0.02em; }
+.side-task { background: var(--surface); border-radius: var(--radius-frame); padding: 12px 14px; margin-bottom: 12px; font-size: var(--step--1); }
+.side-task p { margin: 0 0 0.4em; }
+@media (max-width: 1099px) { .side-task { max-height: 8.5rem; overflow-y: auto; } }
+.side-panel .stepper { padding: 14px; }
+.content { --panel-w: clamp(400px, 38vw, 580px); }
+.content:has(.practice .side-panel:not(:empty), .exam-q:not([hidden]) .side-panel:not(:empty), .exam-review .side-panel:not(:empty)) { padding-bottom: 55vh; padding-bottom: 55dvh; }
+@media (min-width: 1100px) {
+  .side-panel { left: auto; top: 0; width: var(--panel-w); height: auto; border-top: 0; border-left: 2px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / 0.2); }
+  .content:has(.practice .side-panel:not(:empty), .exam-q:not([hidden]) .side-panel:not(:empty), .exam-review .side-panel:not(:empty)) { --panel-w: clamp(400px, 38vw, 580px); padding-bottom: 0; padding-right: var(--panel-w); }
+  .content:has(.side-panel:not(:empty)) .practice.has-board { display: block; }
+  .content:has(.side-panel:not(:empty)) .main { padding-left: 24px; padding-right: 24px; }
+}
 .matrix-scroll { max-width: 100%; overflow-x: auto; padding: 2px; }
 
 /* ---------- kreslicí tabule: vždy světlý papír, aby šla kreslit černá, modrá a červená ---------- */
@@ -518,7 +540,6 @@ body[data-auth="login"] .shell { display: block; }
 .exam-self, .exam-wrong li { background: var(--surface); border-radius: var(--radius-frame); padding: 14px 16px; margin: 10px 0; }
 .exam-wrong { list-style: none; margin: 0; padding: 0; }
 .exam-how-wrap { margin-top: 14px; }
-.exam-how:not(:empty) { margin-top: 12px; }
 
 /* ---------- vzorce a pokrok ---------- */
 
@@ -560,6 +581,8 @@ body[data-auth="login"] .shell { display: block; }
 .part-row { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-frame); background: var(--surface); border: 1.5px solid transparent; }
 .part-row[data-state="ok"] { border-color: var(--good); }
 .part-row[data-state="bad"] { border-color: var(--bad); }
+/* na širším displeji popisek vedle pole, ať se všechny části vejdou na obrazovku */
+@media (min-width: 640px) { .part-row { grid-template-columns: minmax(0, 1fr) minmax(0, 12rem); align-items: center; gap: 12px; padding: 6px 12px; } }
 .part-label { font-weight: 600; font-size: var(--step--1); }
 .reveal-value { white-space: pre-line; }
 
