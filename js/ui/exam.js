@@ -5,9 +5,10 @@ import { EXAMS, buildExam, scoreExam, remainingMs, formatClock } from '../exam.j
 import { recordExam } from '../progress.js';
 import { renderTex, renderText, h } from '../render.js';
 import { makeRng, randomSeed } from '../rng.js';
-import { routeHref } from '../router.js';
 import { createAnswerInput, symbolPanel, TEXT_KINDS } from './inputs.js';
 import { mountWhiteboard } from './whiteboard.js';
+import { mountStepper } from './stepper.js';
+import { stepVisual, disposeStepVisual } from '../viz/step.js';
 import { formatAnswer } from './practice.js';
 import { drawViz, disposeViz } from '../viz/index.js';
 
@@ -35,11 +36,38 @@ export function mountExam(el, kind, opts = {}) {
   let clockEl = null;
   let positionEl = null;
   let dots = [];
+  let steppers = new Set(); // otevřené postupy, ať je jde uvolnit
+  const peeked = new Set(); // úlohy, u kterých se během testu ukázal postup
 
   el.textContent = '';
 
   function stop() {
     if (stopTick) { stopTick(); stopTick = null; }
+  }
+
+  // Tlačítko, které na místě ukáže (a zase skryje) postup právě k tomuto zadání.
+  function solutionToggle(p, onOpen) {
+    const slot = h(doc, 'div', { class: 'exam-how' });
+    let stepper = null;
+    const closed = 'Ukázat, jak se to řeší';
+    const btn = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', 'data-role': 'how', 'aria-expanded': 'false', text: closed });
+    btn.addEventListener('click', () => {
+      if (stepper) {
+        stepper.destroy(); steppers.delete(stepper); stepper = null;
+      } else {
+        stepper = mountStepper(slot, p.solution, { renderStepVisual: stepVisual, disposeStepVisual });
+        steppers.add(stepper);
+        onOpen?.();
+      }
+      btn.setAttribute('aria-expanded', stepper ? 'true' : 'false');
+      btn.textContent = stepper ? 'Skrýt postup' : closed;
+    });
+    return h(doc, 'div', { class: 'exam-how-wrap' }, [btn, slot]);
+  }
+
+  function closeSteppers() {
+    steppers.forEach((st) => st.destroy());
+    steppers = new Set();
   }
 
   // ---------- úvod ----------
@@ -93,6 +121,7 @@ export function mountExam(el, kind, opts = {}) {
       ai.inputs.forEach((inp) => inp.addEventListener('input', markDots));
       ai.inputs.forEach((inp) => inp.addEventListener('change', markDots));
     }
+    if (kind === 'zapocet') panel.appendChild(solutionToggle(p, () => peeked.add(i)));
     return panel;
   }
 
@@ -146,6 +175,7 @@ export function mountExam(el, kind, opts = {}) {
     finished = true;
     finishedAt = now();
     stop();
+    closeSteppers();
     boards.forEach((b) => b?.destroy());
     const answers = problems.map((p, i) => (p.answerSpec.kind === 'whiteboard' ? {} : { value: inputs[i].getValue() }));
     result = scoreExam(kind, problems, answers);
@@ -173,6 +203,7 @@ export function mountExam(el, kind, opts = {}) {
       h(doc, 'p', { class: 'exam-estimate', 'data-role': 'estimate', text: estimateText() }),
       h(doc, 'p', { class: 'exam-note', text: 'Odhad počítá jen z úloh, které umí aplikace zkontrolovat. Je to orientační číslo, ne skutečná známka.' }),
     ]);
+    if (peeked.size) review.appendChild(h(doc, 'p', { class: 'exam-note', text: `Během testu sis u některých úloh ukázal postup: ${peeked.size}. Odhad je o to příznivější.` }));
     const selfIdx = problems.map((p, i) => (p.answerSpec.kind === 'whiteboard' ? i : -1)).filter((i) => i >= 0);
     if (selfIdx.length) {
       review.appendChild(h(doc, 'h3', { text: 'Kreslené grafy: porovnej se vzorem' }));
@@ -183,7 +214,7 @@ export function mountExam(el, kind, opts = {}) {
         const ok = h(doc, 'button', { type: 'button', class: 'btn', 'data-role': 'self-ok', text: 'Zvládl jsem', onclick: () => { selfMarks[i] = true; updateSelf(); } });
         const bad = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', 'data-role': 'self-bad', text: 'Nezvládl jsem', onclick: () => { selfMarks[i] = false; updateSelf(); } });
         review.appendChild(h(doc, 'div', { class: 'exam-self' }, [
-          renderText(h(doc, 'div', { class: 'prompt-task prose' }), p.task || ''), ref, h(doc, 'div', { class: 'practice-buttons' }, [ok, bad]),
+          renderText(h(doc, 'div', { class: 'prompt-task prose' }), p.task || ''), ref, h(doc, 'div', { class: 'practice-buttons' }, [ok, bad]), solutionToggle(p),
         ]));
       }
       review.appendChild(selfTotal);
@@ -199,7 +230,7 @@ export function mountExam(el, kind, opts = {}) {
         list.appendChild(h(doc, 'li', {}, [
           renderText(h(doc, 'div', { class: 'prose' }), p.task || ''),
           h(doc, 'p', { class: 'reveal-label', text: 'Správně:' }), body,
-          h(doc, 'a', { href: routeHref(p.topic, 'postup', { seed: p.seed, type: p.type }), text: 'Ukaž postup' }),
+          solutionToggle(p),
         ]));
       }
       review.append(h(doc, 'h3', { text: 'Co ti nevyšlo' }), list);
@@ -223,6 +254,6 @@ export function mountExam(el, kind, opts = {}) {
 
   return {
     get finished() { return finished; },
-    destroy() { stop(); boards.forEach((b) => b?.destroy()); panels.forEach((p) => disposeViz(p)); el.textContent = ''; },
+    destroy() { stop(); closeSteppers(); boards.forEach((b) => b?.destroy()); panels.forEach((p) => disposeViz(p)); el.textContent = ''; },
   };
 }

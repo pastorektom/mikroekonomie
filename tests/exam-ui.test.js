@@ -117,3 +117,55 @@ test('destroy zastaví časovač', () => {
   exam.destroy();
   assert.equal(state.stopped, 1);
 });
+
+const withSteps = (p, word) => ({ ...p, solution: [{ title: `Začátek ${word}`, text: 'první' }, { title: 'Konec', text: 'druhý' }] });
+const HOW = '[data-role="how"]';
+
+test('zápočet: u každé úlohy je tlačítko, které ukáže postup přímo v testu a zase ho skryje', () => {
+  const { el, click, answer, q } = setup({ problems: [withSteps(num(3), 'tři'), withSteps(num(4), 'čtyři')] });
+  click('start');
+  const panel = el.querySelectorAll('[data-q]')[0];
+  const btn = panel.querySelector(HOW);
+  assert.match(btn.textContent, /jak se to řeší/);
+  assert.equal(btn.getAttribute('aria-expanded'), 'false');
+  assert.doesNotMatch(panel.textContent, /Začátek tři/);
+  answer(0, '7');
+  btn.click();
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  assert.match(panel.textContent, /Začátek tři[\s\S]*|Krok 1 z 2/);
+  assert.equal(panel.querySelector('input').value, '7', 'rozepsaná odpověď zůstane');
+  assert.match(q('[data-role="position"]').textContent, /Úloha 1 z 2/);
+  btn.click();
+  assert.doesNotMatch(panel.textContent, /Začátek tři/);
+  assert.equal(btn.getAttribute('aria-expanded'), 'false');
+});
+
+test('zápočet: výsledek upozorní, u kolika úloh se během testu ukazoval postup', () => {
+  const a = setup({ problems: [withSteps(num(3), 'a'), withSteps(num(4), 'b')] });
+  a.click('start');
+  const btn = a.el.querySelectorAll('[data-q]')[1].querySelector(HOW);
+  btn.click(); btn.click(); btn.click();
+  a.click('finish');
+  assert.match(a.q('[data-role="review"]').textContent, /ukázal postup: 1/);
+  const b = setup({ problems: [withSteps(num(3), 'a')] });
+  b.click('start');
+  b.click('finish');
+  assert.doesNotMatch(b.q('[data-role="review"]').textContent, /ukázal postup/);
+});
+
+test('přehled: postup u chybné i kreslené úlohy se ukáže na místě a patří ke stejnému zadání', () => {
+  const { el, click, q } = setup({ problems: [withSteps(num(3), 'chybná'), withSteps(wb(), 'kreslená')] });
+  click('start');
+  click('finish');
+  const buttons = [...el.querySelectorAll(`[data-role="review"] ${HOW}`)];
+  assert.equal(buttons.length, 2);
+  buttons.forEach((b) => b.click());
+  assert.match(q('[data-role="wrong"]').textContent, /Začátek chybná/);
+  assert.match(el.querySelector('.exam-self').textContent, /Začátek kreslená/);
+});
+
+test('zkouška nanečisto: během testu postup k nahlédnutí není', () => {
+  const { el, click } = setup({ kind: 'zkouska', problems: [withSteps(num(3), 'a')] });
+  click('start');
+  assert.equal(el.querySelector(HOW), null);
+});
