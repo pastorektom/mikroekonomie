@@ -357,28 +357,30 @@ function buildNajemTab({ given, start = 1, mp: mpIn, tp, P, w }) {
   const mp = given === 'tp' ? tp.slice(1).map((t, i) => t - tp[i]) : mpIn;
   const first = given === 'tp' ? 1 : start;
   const mrp = mp.map((x) => P * x);
-  let k = 0; while (k < mrp.length && mrp[k] >= w) k++;
-  const answer = first + k - 1;
-  const tie = k > 0 && mrp[k - 1] === w;
+  // Postup ze semináře: bere se pracovník, jehož MRP je mzdě nejblíž (při stejné vzdálenosti ten dřívější).
+  const best = mrp.reduce((m, x, i) => (Math.abs(x - w) < Math.abs(mrp[m] - w) ? i : m), 0);
+  const answer = first + best;
+  const tie = mrp[best] === w;
+  const below = mrp[best] < w; // učebnicové pravidlo MRP ≥ w by tu najalo o jednoho méně
   const workers = mp.map((_, i) => first + i);
   const prompt = given === 'tp'
     ? tabTex([['L', ...Array.from({ length: tp.length }, (_, i) => i)], ['TP', ...nums(tp)]])
     : tabTex([['L', ...workers.map(String)], ['MP_L', ...nums(mp)]]);
   return mk('najem-tabulka', {
     data: given === 'tp' ? { given, tp, P, w } : { given, start, mp, P, w },
-    task: `Firma na dokonale konkurenčním trhu práce i výrobků prodává výrobek za ${czText(P)} Kč za kus a platí mzdu ${czText(w)} Kč za pracovníka. ${given === 'tp' ? 'Tabulka udává celkový produkt TP v kusech podle počtu pracovníků.' : 'Tabulka udává mezní produkt MP v kusech, který přinese pracovník s daným pořadím.'} Kolik pracovníků firma při maximalizaci zisku zaměstná?${given === 'mp' && first > 1 ? ' Odpovězte pořadovým číslem posledního pracovníka, kterého ještě najme.' : ''} (Při rovnosti MRP a mzdy je firma k poslednímu pracovníkovi lhostejná; počítejte s tím, že ho najme.)`,
+    task: `Firma na dokonale konkurenčním trhu práce i výrobků prodává výrobek za ${czText(P)} Kč za kus a platí mzdu ${czText(w)} Kč za pracovníka. ${given === 'tp' ? 'Tabulka udává celkový produkt TP v kusech podle počtu pracovníků.' : 'Tabulka udává mezní produkt MP v kusech, který přinese pracovník s daným pořadím.'} Kolik pracovníků firma při maximalizaci zisku zaměstná?${given === 'mp' && first > 1 ? ' Odpovězte pořadovým číslem posledního pracovníka, kterého ještě najme.' : ''} (Postupujte jako na semináři: najděte pracovníka, jehož MRP je mzdě nejblíž.)`,
     promptTex: prompt,
     answerSpec: { kind: 'number', value: answer },
-    conclusion: `Firma zaměstná ${czText(answer)} pracovníků.`,
+    conclusion: `Optimální počet pracovníků je ${czText(answer)}.`,
     source: { chapter: 9, number: given === 'tp' ? 2 : 1 },
     solution: [
       { title: given === 'tp' ? 'Mezní produkt z celkového produktu' : 'Mezní produkt', text: given === 'tp' ? 'Mezní produkt je přírůstek celkového produktu při přijetí dalšího pracovníka.' : 'Mezní produkt je v tabulce přímo dán. Vychází z něj hodnota, kterou každý další pracovník firmě přinese.',
         board: mp.map((x, i) => line(given === 'tp' ? `MP_{${workers[i]}}=${cz(tp[i + 1])}-${cz(tp[i])}=${cz(x)}` : `MP_{${workers[i]}}=${cz(x)}`)) },
       { title: 'Příjem z mezního produktu', text: `Příjem z mezního produktu je cena výrobku krát mezní produkt: $MRP_L = P \\cdot MP_L$ s cenou ${czText(P)} Kč. Je to příjem, který firmě další pracovník přinese.`,
         board: mp.map((x, i) => line(`MRP_{${workers[i]}}=${cz(P)}\\cdot ${cz(x)}=${cz(mrp[i])}`)) },
-      { title: 'Porovnání s mzdou', text: `Další pracovník se vyplatí, pokud přinese víc, než stojí: $MRP \\geq w$ s mzdou ${czText(w)} Kč. Protože MRP s dalšími pracovníky klesá, firma najímá, dokud tato podmínka platí.${tie ? ' Poslední pracovník přinese právě tolik, kolik stojí, takže firma je k jeho najmutí lhostejná; zisk se nezmění.' : ''}`,
-        board: mrp.map((x, i) => line(`${cz(x)}${x >= w ? '\\geq' : '<'}${cz(w)}\\ \\ (${workers[i]}.\\ \\text{pracovník}${x >= w ? '' : ':\\ \\text{nenajme}'})`)) },
-      { title: 'Optimální počet pracovníků', text: k === 0 ? 'Už první pracovník přinese méně, než stojí, a firma proto nenajme nikoho.' : k === mrp.length ? `Všichni pracovníci z tabulky přinášejí aspoň tolik, kolik stojí, takže firma zaměstná ${czText(answer)} pracovníků.` : `Pracovník s pořadím ${czText(answer + 1)} už přinese méně, než stojí, a firmě by zisk snížil. Firma proto zaměstná ${czText(answer)} pracovníků.`,
+      { title: 'Porovnání s mzdou', text: `Mzda ${czText(w)} Kč je mezní náklad na práci (MFC). Postup ze semináře: hledáme pracovníka, jehož MRP je této mzdě nejblíž. U každého řádku spočteme, jak daleko je MRP od mzdy.`,
+        board: mrp.map((x, i) => line(`|${cz(x)}-${cz(w)}|=${cz(Math.abs(x - w))}\\ \\ (${workers[i]}.\\ \\text{pracovník}${i === best ? ':\\ \\text{nejblíž}' : ''})`)) },
+      { title: 'Optimální počet pracovníků', text: `Mzdě ${czText(w)} Kč je nejblíž MRP ${czText(mrp[best])} Kč, takže optimální počet pracovníků je ${czText(answer)}.${tie ? ' Poslední pracovník přinese právě tolik, kolik stojí, takže firma je k jeho najmutí lhostejná; zisk se nezmění.' : ''}${below ? ' Poznámka: učebnicové pravidlo „najímat jen při MRP aspoň rovném mzdě“ by tady dalo o jednoho pracovníka méně; počítáme podle semináře.' : ''}`,
         board: [result(`L^*=${cz(answer)}`)] },
     ],
   });
@@ -391,7 +393,8 @@ function genNajemTab(rng) {
   const P = pick(rng, [2, 4, 5, 8, 10]);
   const mrp = mp.map((x) => P * x);
   const k = int(rng, 1, n - 1);
-  const w = int(rng, mrp[k] + 1, mrp[k - 1] - 1);
+  let w = int(rng, mrp[k] + 1, mrp[k - 1] - 1);
+  if (2 * w === mrp[k] + mrp[k - 1]) w += 1; // mzda přesně uprostřed by nešla rozhodnout
   if (given === 'tp') return buildNajemTab({ given, tp: cumulative(mp), P, w });
   return buildNajemTab({ given, start: pick(rng, [1, 10, 20, 30]), mp, P, w });
 }

@@ -45,6 +45,10 @@ function bestHires(mrp, w) {
   const profit = (k) => mrp.slice(0, k).reduce((s, x) => s + x - w, 0);
   return argmax(profit, 0, mrp.length, 1).x;
 }
+// Postup ze semináře u tabulky: pracovník, jehož MRP je mzdě nejblíž (vrací jeho pořadí od 1).
+function nearestHire(mrp, w) {
+  return argmax((k) => -Math.abs(mrp[k - 1] - w), 1, mrp.length, 1).x;
+}
 const TEMA_EVENT = { 'cena-up': 'DL+', produktivita: 'DL+', 'cena-down': 'DL-', 'poptavka-vyrobek': 'DL-', imigrace: 'SL+', absolventi: 'SL+', duchod: 'SL-', 'jiny-obor': 'SL-', 'min-mzda': 'pohyb' };
 
 // Ano/ne ze cvičebnice (kap. 9: a A, b N, c A, d A, e A, f N, g A, i A, j A; 9.1: N, N, A, A, A, A, N, A, A, N).
@@ -140,7 +144,7 @@ test('téma 8: 300 příkladů od každého typu je použitelných a správných
       'najem-tabulka': (p) => {
         const d = p.data;
         const mp = d.given === 'tp' ? d.tp.slice(1).map((t, i) => t - tp0(d)[i]) : d.mp;
-        const hires = bestHires(mp.map((x) => d.P * x), d.w);
+        const hires = nearestHire(mp.map((x) => d.P * x), d.w);
         return d.given === 'tp' ? hires : d.start + hires - 1;
       },
       'najem-funkce': (p) => {
@@ -224,11 +228,23 @@ test('téma 8: cvičebnice kap. 9, úloha 1 (tabulka 9.1: 22 dělníků při mzd
   assert.ok(p.solution.some((s) => /lhostejn/.test(s.text)));
 });
 
-test('téma 8: cvičebnice kap. 9, úloha 2 (tabulka 9.2: kniha uvádí 3 dělníky, správně při mzdě 150 jen 1)', () => {
+test('téma 8: cvičebnice kap. 9, úloha 2 podle semináře (MRP nejblíž mzdě 150: 2 dělníci, po zlevnění na polovinu 1)', () => {
   const tp = [0, 10, 17, 22, 25, 27];
-  assert.equal(val('najem-tabulka', { given: 'tp', tp, P: 20, w: 150 }), 1); // MRP: 200, 140, 100, 60, 40
-  assert.equal(val('najem-tabulka', { given: 'tp', tp, P: 20, w: 100 }), 3); // kniha má 3 jen při mzdě 100
-  assert.equal(val('najem-tabulka', { given: 'tp', tp, P: 10, w: 150 }), 0); // cena na polovinu: nikdo se nevyplatí
+  assert.equal(val('najem-tabulka', { given: 'tp', tp, P: 20, w: 150 }), 2); // MRP 200, 140, 100, 60, 40: nejblíž je 140
+  assert.equal(val('najem-tabulka', { given: 'tp', tp, P: 10, w: 150 }), 1); // MRP 100, 70, 50, 30, 20: nejblíž je 100
+  const p = byId['najem-tabulka'].solve({ given: 'tp', tp, P: 20, w: 150 });
+  const text = p.solution.map((x) => x.text).join(' ');
+  assert.match(text, /nejblíž/);
+  assert.match(text, /140/);
+});
+
+test('téma 8: najímání z tabulky nemá nejednoznačné zadání (dvě MRP stejně daleko od mzdy)', () => {
+  for (let seed = 1; seed <= 500; seed++) {
+    const { data: d } = byId['najem-tabulka'].generate(makeRng(seed));
+    const mp = d.given === 'tp' ? d.tp.slice(1).map((t, i) => t - d.tp[i]) : d.mp;
+    const dist = mp.map((x) => Math.abs(d.P * x - d.w)).sort((a, b) => a - b);
+    assert.ok(dist[0] < dist[1], `seed ${seed}`);
+  }
 });
 
 test('téma 8: cvičebnice kap. 9, úloha 3 a skripta (Q = 50L − 0,45L², P = 10, w = 140 → 40; Q = 100L − 0,375L², P = 4, w = 103 → 99)', () => {
@@ -354,4 +370,11 @@ test('téma 8: monopsonista platí mzdu pod MRP a zaměstnává méně než konk
     assert.ok(LM < LC);
     assert.ok(C + D * LM < A - B * LM);
   }
+});
+
+test('téma 8: porovnání MRP se mzdou je platný zápis vzorce a výsledek je česky', () => {
+  const p = byId['najem-tabulka'].solve({ given: 'tp', tp: [0, 10, 17, 22, 25, 27], P: 20, w: 150 });
+  const tex = p.solution[2].board.map((b) => b.tex);
+  assert.ok(tex.every((t) => t.includes(String.raw`\text{pracovník}`) && !t.includes('\t')), tex[0]);
+  assert.doesNotMatch(p.conclusion + p.solution[3].text, / [1-4] pracovníků/);
 });
