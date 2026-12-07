@@ -4,17 +4,20 @@
 // data = {
 //   axes?: { x: 'Q', y: 'P' },               – popisky os
 //   domain: [x0, x1], range: [y0, y1],       – rozsah os (povinné)
-//   curves: [{ expr, label?, color?, dashed?, domain? }],   – expr = výraz v x (math.js, omezený), y = hodnota
+//   curves: [{ expr, label?, labelAt?, color?, dashed?, domain? }],  – expr = výraz v x (math.js, omezený), y = hodnota;
+//     labelAt = x, vpravo od kterého stojí popisek (jinak je na konci křivky)
 //   points?: [{ x, y, label?, guides?, color? }],           – např. rovnováha E; guides = čárkované čáry k osám
 //   areas?: [{ between: [exprA, exprB], from, to, label?, color? }],   – plocha mezi dvěma křivkami
 //   arrows?: [{ from: [x, y], to: [x, y], label? }],        – posun křivky
+//   spans?: [{ from, to, label? }],                         – svorka nad vodorovnou osou (např. konkurenční lem)
+//   xTicks?, yTicks?: [{ v, label }],                       – vlastní hodnoty na ose místo pravidelných značek
 //   alt?: string
 // }
 // Všechny popisky se vkládají přes textContent. Křivka se přeruší tam, kde výraz není číslo.
 import { el, setup, reset, compileFn, niceTicks, fmtNum, isNum, isPair, color, px } from './common.js';
 
 const W = 420; const H = 300;
-const M = { l: 40, r: 16, t: 16, b: 34 };
+const M = { l: 44, r: 16, t: 16, b: 34 };
 const SAMPLES = 240;
 let clipCounter = 0;
 
@@ -59,7 +62,10 @@ export const drawEcon = draw;
 
 function render(svg, data, v) {
   const { domain: [x0, x1], range: [y0, y1] } = v;
-  const doc = setup(svg, W, H, data.alt || 'Ekonomický graf');
+  const own = (list) => (Array.isArray(list) ? list.filter((t) => t && isNum(t.v) && typeof t.label === 'string') : []);
+  const ownX = own(data.xTicks); const ownY = own(data.yTicks);
+  const extra = ownX.length ? 14 : 0; // druhý řádek hodnot pod vodorovnou osou
+  const doc = setup(svg, W, H + extra, data.alt || 'Ekonomický graf');
   const pw = W - M.l - M.r; const ph = H - M.t - M.b;
   const sx = (x) => px(M.l + ((x - x0) / (x1 - x0)) * pw);
   const sy = (y) => px(M.t + ((y1 - y) / (y1 - y0)) * ph);
@@ -70,7 +76,10 @@ function render(svg, data, v) {
   el(doc, cp, 'rect', { x: M.l, y: M.t, width: pw, height: ph });
 
   // mřížka, osy a značky
-  const xt = niceTicks(x0, x1, 8); const yt = niceTicks(y0, y1, 6);
+  const auto = (list) => list.map((v) => ({ v, label: fmtNum(v) }));
+  const xTicks = ownX.length ? [...ownX].sort((p, q) => p.v - q.v) : auto(niceTicks(x0, x1, 8));
+  const yTicks = ownY.length ? [...ownY].sort((p, q) => q.v - p.v) : auto(niceTicks(y0, y1, 6));
+  const xt = ownX.length ? [] : xTicks.map((t) => t.v); const yt = ownY.length ? [] : yTicks.map((t) => t.v); // mřížka jen u pravidelných značek
   const grid = el(doc, svg, 'g', { class: 'viz-grid' });
   for (const t of xt) el(doc, grid, 'line', { x1: sx(t), y1: M.t, x2: sx(t), y2: M.t + ph });
   for (const t of yt) el(doc, grid, 'line', { x1: M.l, y1: sy(t), x2: M.l + pw, y2: sy(t) });
@@ -81,10 +90,23 @@ function render(svg, data, v) {
   el(doc, axes, 'path', { class: 'viz-axis', d: `M ${M.l + pw - 7} ${oy - 4} L ${M.l + pw} ${oy} L ${M.l + pw - 7} ${oy + 4}` });
   el(doc, axes, 'path', { class: 'viz-axis', d: `M ${ox - 4} ${M.t + 7} L ${ox} ${M.t} L ${ox + 4} ${M.t + 7}` });
   const ticks = el(doc, svg, 'g', { class: 'viz-ticks' });
-  for (const t of xt) el(doc, ticks, 'text', { x: sx(t), y: oy + 15, 'text-anchor': 'middle' }, fmtNum(t));
-  for (const t of yt) el(doc, ticks, 'text', { x: ox - 5, y: sy(t) + 4, 'text-anchor': 'end' }, fmtNum(t));
+  const rowEnd = [-Infinity, -Infinity]; // pravý okraj posledního popisku v každém řádku
+  for (const t of xTicks) {
+    const half = (t.label.length * 6.8) / 2; const x = sx(t.v);
+    const row = !ownX.length || x - half > rowEnd[0] + 3 ? 0 : x - half > rowEnd[1] + 3 ? 1 : 0;
+    rowEnd[row] = x + half;
+    el(doc, ticks, 'text', { x, y: oy + 15 + row * 13, 'text-anchor': 'middle' }, t.label);
+  }
+  let lastY = -Infinity;
+  for (const t of yTicks) {
+    const y = ownY.length ? Math.max(sy(t.v) + 4, lastY + 12) : sy(t.v) + 4; // vlastní hodnoty se nesmějí překrýt
+    lastY = y;
+    el(doc, ticks, 'text', { x: ox - 5, y, 'text-anchor': 'end' }, t.label);
+  }
+  for (const t of ownX) el(doc, axes, 'line', { class: 'viz-axis', x1: sx(t.v), y1: oy - 3, x2: sx(t.v), y2: oy + 3 });
+  for (const t of ownY) el(doc, axes, 'line', { class: 'viz-axis', x1: ox - 3, y1: sy(t.v), x2: ox + 3, y2: sy(t.v) });
   const names = data.axes && typeof data.axes === 'object' ? data.axes : {};
-  el(doc, svg, 'text', { class: 'viz-label', x: M.l + pw - 4, y: oy + 29, 'text-anchor': 'end' }, typeof names.x === 'string' ? names.x : 'Q');
+  el(doc, svg, 'text', { class: 'viz-label', x: M.l + pw - 4, y: oy + 29 + extra, 'text-anchor': 'end' }, typeof names.x === 'string' ? names.x : 'Q');
   el(doc, svg, 'text', { class: 'viz-label', x: ox + 8, y: M.t + 8, 'text-anchor': 'start' }, typeof names.y === 'string' ? names.y : 'P');
 
   const clipped = el(doc, svg, 'g', { 'clip-path': `url(#${clipId})` });
@@ -127,7 +149,11 @@ function render(svg, data, v) {
     if (c.dashed) attrs['stroke-dasharray'] = '7 5';
     el(doc, clipped, 'path', attrs);
     drawn++;
-    if (typeof c.label === 'string' && c.label) {
+    const at = isNum(c.labelAt) ? compileFn(c.expr)(c.labelAt) : NaN;
+    if (typeof c.label === 'string' && c.label && Number.isFinite(at)) {
+      const lx = sx(c.labelAt) + 7;
+      el(doc, svg, 'text', { class: `viz-label viz-label-${col}`, x: lx, y: spread(lx, sy(at) - 3), 'text-anchor': 'start' }, c.label);
+    } else if (typeof c.label === 'string' && c.label) {
       // popisek na konci křivky, uvnitř grafu
       const last = segs[segs.length - 1];
       let [lx, ly] = last[last.length - 1];
@@ -149,6 +175,14 @@ function render(svg, data, v) {
     if (typeof p.label === 'string' && p.label) {
       el(doc, svg, 'text', { class: 'viz-label viz-label-accent', x: sx(p.x) + 8, y: spread(sx(p.x) + 8, sy(p.y) - 8), 'text-anchor': 'start' }, p.label);
     }
+  }
+
+  // svorky nad vodorovnou osou
+  for (const sp of Array.isArray(data.spans) ? data.spans : []) {
+    if (!sp || !isNum(sp.from) || !isNum(sp.to) || sp.from === sp.to) continue;
+    const [a, b] = [sx(sp.from), sx(sp.to)];
+    el(doc, svg, 'path', { class: 'viz-span', fill: 'none', d: `M ${a} ${oy - 3} L ${a} ${oy - 10} L ${b} ${oy - 10} L ${b} ${oy - 3}` });
+    if (typeof sp.label === 'string' && sp.label) el(doc, svg, 'text', { class: 'viz-label viz-label-accent', x: px((a + b) / 2), y: oy - 15, 'text-anchor': 'middle' }, sp.label);
   }
 
   // šipky posunu

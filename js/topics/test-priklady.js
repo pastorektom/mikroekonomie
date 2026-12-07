@@ -20,25 +20,32 @@ function solveDominant({ A, B, a, b, F, c }) {
   return { q, P, AC, profit, QT, lem, CS, E };
 }
 
+const tick = (v) => ({ v, label: czText(Math.round(v * 100) / 100) });
+// Stejná hodnota na jedné ose se vypíše jen jednou.
+const ticks = (...values) => [...new Set(values)].map(tick);
+
 function graphDominant(d, s) {
   const { A, B, a, b, c } = d;
   const xMax = nice(A / B);
   return {
     kind: 'econ',
     data: {
-      axes: { x: 'Q', y: 'P' }, domain: [0, xMax], range: [0, nice(A)],
+      axes: { x: 'Q', y: 'P' }, domain: [0, xMax], range: [0, nice(A * 1.08)],
       curves: [
-        { expr: `${A} - ${B}*x`, label: 'D trhu', color: 'blue', domain: [0, (A * 0.62) / B] },
-        { expr: `${A} - ${B}*x`, color: 'blue', domain: [(A * 0.62) / B, A / B] },
-        { expr: `${a} - ${b}*x`, label: 'd DF', color: 'green', domain: [0, (a * 0.78) / b] },
-        { expr: `${a} - ${b}*x`, color: 'green', domain: [(a * 0.78) / b, a / b] },
-        { expr: `${a} - ${2 * b}*x`, label: 'MR', color: 'accent', dashed: true, domain: [0, (a * 0.45) / (2 * b)] },
-        { expr: `${a} - ${2 * b}*x`, color: 'accent', dashed: true, domain: [(a * 0.45) / (2 * b), a / (2 * b)] },
+        { expr: `${A} - ${B}*x`, label: 'D trhu', color: 'blue', domain: [0, A / B], labelAt: (A * 0.15) / B },
+        { expr: `${a} - ${b}*x`, label: 'd DF', color: 'green', domain: [0, a / b], labelAt: (a - s.P + 0.35 * (s.P - c)) / b },
+        { expr: `${a} - ${2 * b}*x`, label: 'MR', color: 'accent', dashed: true, domain: [0, a / (2 * b)], labelAt: (a - 0.75 * c) / (2 * b) },
         { expr: `${c}`, label: 'MC', color: 'chalk' },
         { expr: `${s.P}`, label: '', color: 'accent', dashed: true, domain: [0, s.QT] },
       ],
-      points: [{ x: s.q, y: s.P, label: 'qDF', guides: true }, { x: s.QT, y: s.P, label: 'QT', guides: true }],
-      areas: [{ between: [`${s.P}`, `${s.AC}`], from: 0, to: s.q, label: 'zisk', color: 'accent' }],
+      points: [{ x: s.q, y: s.P, guides: true }, { x: s.QT, y: s.P, guides: true }, { x: s.q, y: s.AC, label: 'AC', guides: true }],
+      areas: [
+        { between: [`${A} - ${B}*x`, `${s.P}`], from: 0, to: s.QT, label: 'CS', color: 'blue' },
+        { between: [`${s.P}`, `${s.AC}`], from: 0, to: s.q, label: 'zisk', color: 'accent' },
+      ],
+      spans: [{ from: s.q, to: s.QT, label: 'lem' }],
+      xTicks: ticks(s.q, a / (2 * b), s.QT, a / b, A / B),
+      yTicks: ticks(A, a, s.P, s.AC, c),
       alt: 'Oligopol s dominantní firmou: tržní poptávka, poptávka po dominantní firmě, MR, MC, cena, množství a zisk',
     },
   };
@@ -77,7 +84,7 @@ function buildDominant(d) {
         [result(`CS_T=\\frac{${cz(s.QT)}\\cdot(${cz(A)}-${cz(s.P)})}{2}=${cz(s.CS)}`)]),
       STEP('e) Cenová elasticita tržní poptávky', 'Poptávka je P = A − BQ, takže změna množství na jednotku ceny je 1/B. Použijeme bod s cenou P a celkovým množstvím, počítáme absolutní hodnotu.',
         [result(`|E_{DP}|=\\left|\\frac{1}{-${cz(B)}}\\cdot\\frac{${cz(s.P)}}{${cz(s.QT)}}\\right|\\doteq ${cz(Math.round(s.E * 100) / 100)}`)]),
-      STEP('f) Graf', `Tržní poptávka D, poptávka po dominantní firmě, MR a MC. Z průsečíku MR a MC se jde na poptávku po firmě (cena ${czText(s.P)}), při stejné ceně leží na tržní poptávce celkové množství ${czText(s.QT)}. Rozdíl je konkurenční lem, obdélník mezi cenou a AC je zisk.`, null, graph),
+      STEP('f) Graf', `Postup kreslení: 1) tržní poptávka z ${czText(A)} do ${czText(A / B)}, 2) poptávka po dominantní firmě z ${czText(a)} do ${czText(a / b)}, 3) MR ze stejného bodu ${czText(a)} do poloviny, tedy ${czText(a / (2 * b))}, 4) vodorovná MC na ${czText(c)}. Z průsečíku MR a MC jdeme nahoru na poptávku po firmě (q = ${czText(s.q)}, cena ${czText(s.P)}). Při stejné ceně leží na tržní poptávce QT = ${czText(s.QT)}. Nezapomeň vyznačit: AC = ${czText(Math.round(s.AC * 100) / 100)} a obdélník zisku, konkurenční lem mezi q a QT, trojúhelník CS pod tržní poptávkou nad cenou.`, null, graph),
     ],
   };
 }
@@ -119,6 +126,8 @@ function buildFaktor({ m, n, price, w }) {
         { expr: `${w}`, label: 'MFC', color: 'chalk' },
       ],
       points: [{ x: L, y: w, label: 'E', guides: true }],
+      xTicks: ticks(L, mrp0 / slope),
+      yTicks: ticks(mrp0, w),
       alt: 'Optimum firmy na trhu práce: průsečík MRP a MFC',
     },
   };
@@ -145,7 +154,7 @@ function buildFaktor({ m, n, price, w }) {
         [line(`MRP_L=MP_L\\cdot MR=(${cz(m)}-${cz(2 * n)}L)\\cdot ${cz(price)}`), result(`MRP_L=${cz(mrp0)}-${cz(slope)}L`)]),
       STEP('Optimum', 'Položíme MFC rovno MRP a vyřešíme pro L.',
         [line(`${cz(w)}=${cz(mrp0)}-${cz(slope)}L`), line(`${cz(slope)}L=${cz(mrp0 - w)}`), result(`L=${cz(L)}`)]),
-      STEP('Graf', `MRP klesá z ${czText(mrp0)}, MFC je vodorovná na úrovni ${czText(w)}. Protínají se v optimu L = ${czText(L)}. Na vodorovnou osu vedeme kolmici.`, null, graph),
+      STEP('Graf', `Na svislou osu patří w (cena práce), na vodorovnou L. MRP = D je přímka z ${czText(mrp0)} do bodu ${czText(Math.round((mrp0 / slope) * 100) / 100)} na vodorovné ose (${czText(mrp0)} : ${czText(slope)}). MFC je vodorovná na úrovni ${czText(w)}. Z jejich průsečíku vedeme kolmici na osu a popíšeme optimum L = ${czText(L)}.`, null, graph),
     ],
   };
 }

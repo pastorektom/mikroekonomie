@@ -8,6 +8,7 @@ import { buildExam, scoreExam } from '../js/exam.js';
 import { topics } from '../js/topics/index.js';
 import { dominantniTest, faktorTest } from '../js/topics/test-priklady.js';
 import { verify } from './helpers/verify.js';
+import { drawEcon } from '../js/viz/econ.js';
 
 const spec = { kind: 'parts', value: [{ id: 'a', label: 'A', value: 10 }, { id: 'b', label: 'B', value: 0.714, tol: 0.02, abs: true }] };
 
@@ -158,4 +159,51 @@ test('procvičování se dá otevřít rovnou na daném typu (odkaz z domovské 
   assert.equal(el.querySelector('[data-role="type-faktor-test"]').getAttribute('aria-pressed'), 'true');
   const bad = mountPractice(window.document.createElement('div'), t, { type: 'neexistuje', record: () => Promise.resolve({}), navigate: () => {} });
   assert.ok(bad.problem);
+});
+
+// Vzorové grafy mají obsahovat totéž, co kreslí vyučující: hodnoty na osách, AC, zisk, CS a lem.
+const HAND = { A: 5000, B: 2, a: 3400, b: 2, F: 300000, c: 1000 };
+function render(ref) {
+  const { window } = new JSDOM('<!doctype html><svg xmlns="http://www.w3.org/2000/svg"></svg>');
+  const svg = window.document.querySelector('svg');
+  assert.equal(drawEcon(svg, ref.data), true);
+  const texts = (sel) => [...svg.querySelectorAll(sel)].map((e) => e.textContent);
+  return { svg, ticks: texts('.viz-ticks text'), all: texts('text') };
+}
+
+test('graf oligopolu: na osách stojí přesně hodnoty, které se v testu popisují', () => {
+  const g = render(dominantniTest.solve(HAND).answerSpec.reference);
+  // svislá osa A, a, P, AC, MC; vodorovná q, konec MR, QT, konec d, konec D
+  assert.deepEqual([...g.ticks].sort(), ['5000', '3400', '2200', '1500', '1000', '600', '850', '1400', '1700', '2500'].sort());
+});
+
+test('graf oligopolu: vyznačený zisk, přebytek spotřebitele, průměrné náklady a konkurenční lem', () => {
+  const g = render(dominantniTest.solve(HAND).answerSpec.reference);
+  for (const label of ['zisk', 'CS', 'AC', 'lem']) assert.ok(g.all.includes(label), `chybí popisek ${label}`);
+  assert.ok(g.svg.querySelector('.viz-span'), 'lem má být vyznačen svorkou nad osou');
+});
+
+test('graf optima faktoru: MRP při nule, mzda, optimum L a průsečík MRP s vodorovnou osou', () => {
+  const g = render(faktorTest.solve({ m: 300, n: 0.75, price: 8, w: 400 }).answerSpec.reference);
+  assert.deepEqual([...g.ticks].sort(), ['2400', '400', '166,67', '200'].sort());
+});
+
+test('blízké hodnoty na vodorovné ose se nepřepisují přes sebe', () => {
+  const g = render({ data: { domain: [0, 1000], range: [0, 10], curves: [{ expr: '5' }], xTicks: [{ v: 500, label: '500' }, { v: 520, label: '520' }] } });
+  const [a, b] = [...g.svg.querySelectorAll('.viz-ticks text')];
+  assert.notEqual(a.getAttribute('y'), b.getAttribute('y'));
+});
+
+test('postup oligopolu i faktoru vypíše, co v grafu nesmí chybět', () => {
+  const last = (p) => p.solution[p.solution.length - 1].text;
+  assert.match(last(dominantniTest.solve(HAND)), /AC[\s\S]*lem[\s\S]*CS/);
+  assert.match(last(faktorTest.solve({ m: 300, n: 0.5, price: 10, w: 500 })), /300[\s\S]*MFC/);
+});
+
+test('popisek křivky se dá umístit vpravo od zvoleného místa na ní (labelAt)', () => {
+  const g = render({ data: { domain: [0, 10], range: [0, 10], curves: [{ expr: '10 - x', label: 'D', labelAt: 2 }] } });
+  const label = [...g.svg.querySelectorAll('text.viz-label')].find((e) => e.textContent === 'D');
+  assert.equal(label.getAttribute('text-anchor'), 'start');
+  // x = 2 z rozsahu 0–10 leží v první čtvrtině grafu (šířka viewBoxu 420)
+  assert.ok(Number(label.getAttribute('x')) > 100 && Number(label.getAttribute('x')) < 140, label.getAttribute('x'));
 });

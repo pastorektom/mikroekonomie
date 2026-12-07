@@ -34,6 +34,7 @@ svg.viz { display: block; width: 100%; max-width: 560px; height: auto; margin: 0
 .viz .viz-guide { stroke: var(--ink-soft); stroke-width: 1.5; }
 .viz .viz-arrow { stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
+.viz .viz-span { stroke: var(--ink); stroke-width: 2; }
 .viz .viz-area { stroke: none; }
 .viz .viz-area-accent { fill: var(--marker); opacity: 0.7; }
 .viz .viz-area-blue { fill: var(--d); opacity: 0.18; }
