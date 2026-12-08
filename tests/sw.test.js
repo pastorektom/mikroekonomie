@@ -69,3 +69,13 @@ test('sw: při aktivaci smaže staré verze mezipaměti a nechá aktuální', as
   assert.ok(store.has('deleted:starý'));
   assert.ok(!store.has('deleted:mikroekonomie-v1'));
 });
+
+test('sw: u vlastních souborů se vždy ptá serveru, mezipaměť prohlížeče nesmí podat starou verzi', async () => {
+  const { listeners, ctx } = loadSw();
+  let options;
+  ctx.fetch = async (req, init) => { options = init; return { ok: false, clone() { return this; } }; };
+  const e = evt('https://skola.github.io/js/app.js');
+  listeners.fetch(e);
+  await e.responded;
+  assert.equal(options?.cache, 'no-cache');
+});

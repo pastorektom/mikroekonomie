@@ -18,7 +18,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   if (new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
-    fetch(req)
+    // „no-cache“: GitHub dovoluje prohlížeči 10 minut nic neověřovat, a to by po nasazení ukazovalo starou verzi.
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
