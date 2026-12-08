@@ -39,6 +39,10 @@ export function openSidePanel(slot, problem, { onClose } = {}) {
     task,
     body,
   );
-  stepper = mountStepper(body, problem.solution, { renderStepVisual: stepVisual, disposeStepVisual });
+  // Po přechodu na další krok se panel vrátí na jeho začátek.
+  let started = false;
+  const onChange = () => { if (started) slot.scrollTop = Math.max(0, body.offsetTop - 60); };
+  stepper = mountStepper(body, problem.solution, { renderStepVisual: stepVisual, disposeStepVisual, onChange });
+  started = true;
   return { close };
 }

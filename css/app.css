@@ -487,6 +487,8 @@ body[data-auth="login"] .shell { display: block; }
 .side-task p { margin: 0 0 0.4em; }
 @media (max-width: 1099px) { .side-task { max-height: 8.5rem; overflow-y: auto; } }
 .side-panel .stepper { padding: 14px; }
+.side-panel .stepper-nav { position: sticky; bottom: 0; z-index: 1; padding: 10px 0; background: var(--surface); }
+.stepper-visual + .step-from, .stepper-body + .step-from { margin-top: 12px; }
 .step-legend { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-frame); background: var(--surface-2); font-size: var(--step--1); }
 .step-legend[hidden] { display: none; }
 .step-legend p { margin: 0 0 4px; font-weight: 700; }

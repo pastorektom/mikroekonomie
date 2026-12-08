@@ -5,7 +5,8 @@ import { drawBoard, boardForStep, disposeBoard } from './board.js';
 import { drawViz, disposeViz } from './index.js';
 
 export function stepVisual(target, step, index, steps) {
-  const b = boardForStep(steps, index);
+  // Malé kroky (textFirst) mají na tabuli jen svůj výpočet, ať se nehledá mezi řádky z minulých kroků.
+  const b = step?.textFirst ? boardForStep([step], 0) : boardForStep(steps, index);
   const boardDrawn = b ? drawBoard(target, b.lines, b.upTo) > 0 : false;
   if (step && step.viz) {
     if (!boardDrawn) disposeBoard(target);

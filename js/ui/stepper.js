@@ -35,18 +35,34 @@ export function mountStepper(el, steps, opts = {}) {
   const text = h(doc, 'div', { class: 'stepper-text prose', 'data-role': 'text' });
   const visual = h(doc, 'div', { class: 'stepper-visual', 'data-role': 'visual' });
   const legend = h(doc, 'div', { class: 'step-legend', 'data-role': 'legend' });
+  const from = h(doc, 'div', { class: 'step-legend step-from', 'data-role': 'from' });
+  const body = h(doc, 'div', { class: 'stepper-body' }, [captionCount, title, text]);
   const prev = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', 'data-role': 'prev' }, 'Předchozí');
   const next = h(doc, 'button', { type: 'button', class: 'btn btn-primary', 'data-role': 'next' }, 'Další krok');
   const root = h(doc, 'section', { class: 'stepper', 'aria-label': 'Postup krok za krokem' }, [
     h(doc, 'header', { class: 'stepper-head' }, [counter, progress]),
     visual,
-    h(doc, 'div', { class: 'stepper-body' }, [captionCount, title, text]),
+    body,
+    from,
     legend,
     h(doc, 'nav', { class: 'stepper-nav', 'aria-label': 'Krokování' }, [prev, next]),
   ]);
   el.appendChild(root);
 
   let index = -1;
+
+  function table(box, heading, rows) {
+    box.textContent = '';
+    box.hidden = rows.length === 0;
+    if (!rows.length) return;
+    const dl = h(doc, 'dl', {});
+    for (const [key, meaning, isTex] of rows) {
+      const dt = h(doc, 'dt', {});
+      if (isTex) renderTex(dt, key); else dt.textContent = key;
+      dl.append(dt, h(doc, 'dd', { text: meaning }));
+    }
+    box.append(h(doc, 'p', { text: heading }), dl);
+  }
 
   function show(i) {
     const target = clampStep(i, list.length);
@@ -61,19 +77,15 @@ export function mountStepper(el, steps, opts = {}) {
     title.textContent = step.title || '';
     renderText(text, step.text || '');
 
+    // U malých kroků stojí vysvětlení nad výpočtem, jinak pod ním.
+    if (step.textFirst) root.insertBefore(body, visual); else root.insertBefore(body, from);
+
+    // „Odkud jsou čísla“: ke každému číslu na tabuli, kde se vzalo (step.from = [[číslo v TeXu, původ]]).
+    table(from, 'Odkud jsou čísla', (step.from || []).map(([tex, meaning]) => [tex, meaning, true]));
+
     // „Co je co“: písmena, která si krok sám popsal (step.vars = [[tex, význam]]), a zkratky, které v něm stojí.
     const words = [...(step.vars || []).map(([tex, meaning]) => [tex, meaning, true]), ...legendFor(step)];
-    legend.textContent = '';
-    legend.hidden = words.length === 0;
-    if (words.length) {
-      const dl = h(doc, 'dl', {});
-      for (const [key, meaning, isTex] of words) {
-        const dt = h(doc, 'dt', {});
-        if (isTex) renderTex(dt, key); else dt.textContent = key;
-        dl.append(dt, h(doc, 'dd', { text: meaning }));
-      }
-      legend.append(h(doc, 'p', { text: 'Co je co' }), dl);
-    }
+    table(legend, 'Co je co', words);
 
     visual.textContent = '';
     let drawn = false;
