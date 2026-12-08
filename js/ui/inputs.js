@@ -14,7 +14,7 @@ export const SYMBOLS = [
 ];
 
 // Panel znaků se ukazuje jen u odpovědí, které se píšou (ne u výběru z možností).
-export const TEXT_KINDS = new Set(['number', 'expression', 'table', 'list', 'parts']);
+export const TEXT_KINDS = new Set(['number', 'expression', 'table', 'list']); // u „parts“ jsou jen čísla, znaky netřeba
 
 export function symbolsFor() {
   return SYMBOLS;

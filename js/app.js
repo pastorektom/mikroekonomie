@@ -5,6 +5,7 @@ import { parseRoute, routeHref, examHref, FORMULAS_HREF, TABS } from './router.j
 import { renderTheory } from './ui/theory.js';
 import { mountStepper } from './ui/stepper.js';
 import { stepVisual, disposeStepVisual } from './viz/step.js';
+import { mountSidebarToggle } from './ui/sidebar.js';
 import { topics as courseTopics, sortTopics } from './topics/index.js';
 import { makeRng, randomSeed } from './rng.js';
 import { equilibrium } from './econ.js';
@@ -495,6 +496,7 @@ function mountThemeToggle() {
 
 async function start() {
   mountThemeToggle();
+  mountSidebarToggle(doc, window.localStorage);
   try {
     const katex = await import('katex');
     setTexEngine(katex.default || katex);

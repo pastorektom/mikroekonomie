@@ -3,7 +3,7 @@
 // stejný jako na semináři. Typy s polem `exam` se do zápočtu nanečisto zařazují vždy s uvedeným počtem bodů.
 import { int, pick, cz, czText, line, result } from './lib.js';
 
-const STEP = (title, text, board, viz) => ({ title, text, ...(board ? { board } : {}), ...(viz ? { viz } : {}) });
+const STEP = (title, text, board, viz, vars) => ({ title, text, ...(board ? { board } : {}), ...(viz ? { viz } : {}), ...(vars ? { vars } : {}) });
 const nice = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10].find((f) => f * p >= v - 1e-9) * p; };
 
 // ---------- oligopol s dominantní firmou ----------
@@ -70,20 +70,27 @@ function buildDominant(d) {
     answerSpec: { kind: 'parts', value: parts, reference: graph },
     conclusion: `q = ${czText(s.q)}, P = ${czText(s.P)}, zisk ${czText(s.profit)}, lem ${czText(s.lem)}, CS ${czText(s.CS)}, elasticita ${czText(Math.round(s.E * 100) / 100)}.`,
     solution: [
-      STEP('Mezní náklady dominantní firmy', 'Mezní náklady dostaneme derivací nákladové funkce podle množství.',
-        [line(`TC_{DF}=${cz(F)}+${cz(c)}q`), result(`MC_{DF}=${cz(c)}`)]),
-      STEP('Mezní příjem dominantní firmy', 'Celkový příjem je cena z poptávky po firmě krát množství. Derivací dostaneme mezní příjem, který klesá dvakrát rychleji než poptávka.',
-        [line(`TR=(${cz(a)}-${cz(b)}q)\\,q=${cz(a)}q-${cz(b)}q^2`), result(`MR=${cz(a)}-${cz(2 * b)}q`)]),
-      STEP('a) Optimum: MR = MC', 'Dominantní firma maximalizuje zisk jako monopol. Z podmínky MR = MC vyjde množství a cenu dosadíme do poptávky po firmě.',
-        [line(`${cz(c)}=${cz(a)}-${cz(2 * b)}q`), line(`q_{DF}=\\frac{${cz(a - c)}}{${cz(2 * b)}}=${cz(s.q)}`), result(`P=${cz(a)}-${cz(b)}\\cdot ${cz(s.q)}=${cz(s.P)}`)]),
-      STEP('b) Zisk dominantní firmy', 'Zisk je rozdíl ceny a průměrných nákladů krát množství. Průměrné náklady spočteme v optimálním množství.',
-        [line(`AC=\\frac{TC}{q}=\\frac{${cz(F)}}{${cz(s.q)}}+${cz(c)}=${cz(s.AC)}`), result(`\\pi=(${cz(s.P)}-${cz(s.AC)})\\cdot ${cz(s.q)}=${cz(s.profit)}`)]),
-      STEP('c) Konkurenční lem', 'Celkové množství na trhu najdeme z tržní poptávky při této ceně. Lem vyrobí to, co dominantní firma nepokryje.',
-        [line(`${cz(s.P)}=${cz(A)}-${cz(B)}Q_T\\ \\Rightarrow\\ Q_T=${cz(s.QT)}`), result(`q_{KL}=${cz(s.QT)}-${cz(s.q)}=${cz(s.lem)}`)]),
-      STEP('d) Přebytek spotřebitele celého trhu', 'Je to trojúhelník mezi tržní poptávkou a cenou. Základnou je celkové množství, výškou rozdíl ceny při nulovém množství a skutečné ceny.',
-        [result(`CS_T=\\frac{${cz(s.QT)}\\cdot(${cz(A)}-${cz(s.P)})}{2}=${cz(s.CS)}`)]),
-      STEP('e) Cenová elasticita tržní poptávky', 'Poptávka je P = A − BQ, takže změna množství na jednotku ceny je 1/B. Použijeme bod s cenou P a celkovým množstvím, počítáme absolutní hodnotu.',
-        [result(`|E_{DP}|=\\left|\\frac{1}{-${cz(B)}}\\cdot\\frac{${cz(s.P)}}{${cz(s.QT)}}\\right|\\doteq ${cz(Math.round(s.E * 100) / 100)}`)]),
+      STEP('Nejdřív: kolik ji stojí vyrobit jeden kus navíc', `Na trhu je jedna velká firma (určuje cenu) a pár malých. Počítáme za tu velkou. Vzorec nákladů říká: ${czText(F)} zaplatí vždy, i kdyby nevyrobila nic, a za každý kus k tomu ${czText(c)}. Jeden kus navíc ji tedy stojí ${czText(c)}. Tomu se říká mezní náklady MC. (Je to derivace: číslo bez q zmizí a u q zůstane jen číslo před ním.)`,
+        [line(`TC_{DF}=${cz(F)}+${cz(c)}q`), result(`MC_{DF}=${cz(c)}`)], null,
+        [['q', 'kolik kusů vyrobí velká firma']]),
+      STEP('Potom: kolik peněz přinese jeden kus navíc', `Tržby jsou cena krát počet kusů. Cenu bereme z poptávky po velké firmě (ne z tržní): čím víc kusů chce prodat, tím musí zlevnit. Zapamatuj si zkratku: mezní příjem MR má stejné první číslo jako tato poptávka (${czText(a)}) a dvojnásobné číslo u q (2 · ${czText(b)} = ${czText(2 * b)}).`,
+        [line(`TR=(${cz(a)}-${cz(b)}q)\\,q=${cz(a)}q-${cz(b)}q^2`), result(`MR=${cz(a)}-${cz(2 * b)}q`)], null,
+        [['P', 'cena jednoho kusu'], ['q', 'kolik kusů vyrobí velká firma']]),
+      STEP('a) Kolik má vyrobit a za kolik prodávat', `Firma přidává kusy, dokud jeden kus navíc přinese víc, než stojí. Nejvíc vydělá přesně tam, kde se to vyrovná: MR = MC. Z této rovnice vyjde počet kusů: od ${czText(a)} odečteme ${czText(c)} a vydělíme ${czText(2 * b)}. Cenu pak dostaneme tak, že tento počet dosadíme do poptávky po velké firmě.`,
+        [line(`${cz(c)}=${cz(a)}-${cz(2 * b)}q`), line(`q_{DF}=\\frac{${cz(a - c)}}{${cz(2 * b)}}=${cz(s.q)}`), result(`P=${cz(a)}-${cz(b)}\\cdot ${cz(s.q)}=${cz(s.P)}`)], null,
+        [['q', 'hledaný počet kusů velké firmy'], ['P', 'cena, za kterou bude prodávat']]),
+      STEP('b) Kolik vydělá', `Nejdřív zjistíme, kolik ji v průměru stojí jeden kus: všechny náklady vydělíme počtem kusů (AC). Na každém kusu vydělá cenu minus tento průměrný náklad, a to vynásobíme počtem kusů.`,
+        [line(`AC=\\frac{TC}{q}=\\frac{${cz(F)}}{${cz(s.q)}}+${cz(c)}=${cz(s.AC)}`), result(`\\pi=(${cz(s.P)}-${cz(s.AC)})\\cdot ${cz(s.q)}=${cz(s.profit)}`)], null,
+        [['P', `cena z úlohy a), tedy ${czText(s.P)}`], ['q', `počet kusů z úlohy a), tedy ${czText(s.q)}`]]),
+      STEP('c) Kolik prodají malé firmy (konkurenční lem)', `Malé firmy dohromady se jmenují konkurenční lem a prodávají za stejnou cenu jako velká. Cenu dosadíme do tržní poptávky a zjistíme, kolik se koupí na celém trhu. Od toho odečteme, co prodala velká firma. Zbytek patří malým.`,
+        [line(`${cz(s.P)}=${cz(A)}-${cz(B)}Q_T\\ \\Rightarrow\\ Q_T=${cz(s.QT)}`), result(`q_{KL}=${cz(s.QT)}-${cz(s.q)}=${cz(s.lem)}`)], null,
+        [['Q_T', 'kolik se koupí na celém trhu'], ['q_{KL}', 'kolik z toho prodají malé firmy']]),
+      STEP('d) Kolik zákazníci ušetřili (přebytek spotřebitele)', `Spousta lidí by zaplatila i víc, než kolik cena je. Dohromady tolik ušetřili. V grafu je to trojúhelník pod tržní poptávkou a nad cenou, takže: základna krát výška děleno dvěma. Základna je ${czText(s.QT)} (všechny prodané kusy). Výška je ${czText(A)} (cena, při které by nekoupil nikdo) minus skutečná cena ${czText(s.P)}.`,
+        [result(`CS_T=\\frac{${cz(s.QT)}\\cdot(${cz(A)}-${cz(s.P)})}{2}=${cz(s.CS)}`)], null,
+        [['CS_T', 'přebytek spotřebitele na celém trhu']]),
+      STEP('e) Jak moc lidé reagují na zdražení (elasticita)', `Číslo říká, o kolik procent lidé koupí méně, když se zboží zdraží o 1 %. Vezmeme 1 děleno číslem u Q v tržní poptávce (${czText(B)}) a vynásobíme cenou děleno množstvím na trhu. Mínus se škrtá. Vyšlo ${czText(Math.round(s.E * 100) / 100)}, to je ${s.E < 1 ? 'méně než 1, poptávka je tedy nepružná: lidé na zdražení reagují málo' : s.E > 1 ? 'více než 1, poptávka je tedy pružná: lidé na zdražení reagují silně' : 'přesně 1, poptávka je jednotkově pružná'}.`,
+        [result(`|E_{DP}|=\\left|\\frac{1}{-${cz(B)}}\\cdot\\frac{${cz(s.P)}}{${cz(s.QT)}}\\right|\\doteq ${cz(Math.round(s.E * 100) / 100)}`)], null,
+        [['E_{DP}', 'cenová elasticita poptávky']]),
       STEP('f) Graf', `Postup kreslení: 1) tržní poptávka z ${czText(A)} do ${czText(A / B)}, 2) poptávka po dominantní firmě z ${czText(a)} do ${czText(a / b)}, 3) MR ze stejného bodu ${czText(a)} do poloviny, tedy ${czText(a / (2 * b))}, 4) vodorovná MC na ${czText(c)}. Z průsečíku MR a MC jdeme nahoru na poptávku po firmě (q = ${czText(s.q)}, cena ${czText(s.P)}). Při stejné ceně leží na tržní poptávce QT = ${czText(s.QT)}. Nezapomeň vyznačit: AC = ${czText(Math.round(s.AC * 100) / 100)} a obdélník zisku, konkurenční lem mezi q a QT, trojúhelník CS pod tržní poptávkou nad cenou.`, null, graph),
     ],
   };
@@ -146,14 +153,18 @@ function buildFaktor({ m, n, price, w }) {
     },
     conclusion: `MRP = ${czText(mrp0)} − ${czText(slope)}L, optimum L = ${czText(L)}.`,
     solution: [
-      STEP('Podmínka optima', 'Firma najímá faktor, dokud se mezní příjem z produktu faktoru (MRP) nerovná meznímu nákladu na faktor (MFC). Při dokonalé konkurenci je MFC rovno ceně faktoru a MR ceně produktu.',
-        [line(`MFC_L=MRP_L,\\qquad MFC_L=P_L=${cz(w)},\\qquad MR=P_Q=${cz(price)}`)]),
-      STEP('Mezní produkt', 'Mezní produkt dostaneme derivací produkční funkce podle L: derivace mL je m a derivace −nL² je −2nL.',
-        [line(`Q=${cz(m)}L-${cz(n)}L^2`), result(`MP_L=${cz(m)}-${cz(2 * n)}L`)]),
-      STEP('Příjem z mezního produktu', 'MRP je mezní produkt krát mezní příjem z produktu. Tato křivka je poptávkou firmy po práci.',
-        [line(`MRP_L=MP_L\\cdot MR=(${cz(m)}-${cz(2 * n)}L)\\cdot ${cz(price)}`), result(`MRP_L=${cz(mrp0)}-${cz(slope)}L`)]),
-      STEP('Optimum', 'Položíme MFC rovno MRP a vyřešíme pro L.',
-        [line(`${cz(w)}=${cz(mrp0)}-${cz(slope)}L`), line(`${cz(slope)}L=${cz(mrp0 - w)}`), result(`L=${cz(L)}`)]),
+      STEP('Co vlastně hledáme: kolik lidí najmout', `Pravidlo je jednoduché: najímáme, dokud další pracovník firmě přinese aspoň tolik, kolik stojí. Kolik stojí, víme ze zadání: ${czText(w)} Kč (mzda, odborně MFC). Kolik přinese (MRP), musíme spočítat.`,
+        [line(`MFC_L=MRP_L,\\qquad MFC_L=P_L=${cz(w)},\\qquad MR=P_Q=${cz(price)}`)], null,
+        [['L', 'počet pracovníků (hledáme ho)'], ['P_L', 'mzda: kolik stojí jeden pracovník'], ['P_Q', 'cena, za kterou prodáme jeden výrobek']]),
+      STEP('Kolik kusů navíc vyrobí další pracovník', `Vzorec Q říká, kolik se vyrobí s daným počtem lidí. Chceme vědět, o kolik to naroste s dalším člověkem, a to je derivace: z členu ${czText(m)}L zůstane ${czText(m)}, u členu s L na druhou vynásobíme číslo ${czText(n)} dvěma a L zůstane bez mocniny.`,
+        [line(`Q=${cz(m)}L-${cz(n)}L^2`), result(`MP_L=${cz(m)}-${cz(2 * n)}L`)], null,
+        [['Q', 'kolik kusů se celkem vyrobí'], ['L', 'počet pracovníků']]),
+      STEP('Kolik peněz tím přinese', `Kusy navíc prodáme po ${czText(price)}. Stačí tedy výsledek z minulého kroku vynásobit cenou: obě čísla v závorce krát ${czText(price)}.`,
+        [line(`MRP_L=MP_L\\cdot MR=(${cz(m)}-${cz(2 * n)}L)\\cdot ${cz(price)}`), result(`MRP_L=${cz(mrp0)}-${cz(slope)}L`)], null,
+        [['L', 'počet pracovníků']]),
+      STEP('Porovnáme se mzdou a máme výsledek', `Přínos pracovníka položíme rovný mzdě ${czText(w)} a dopočítáme L: od ${czText(mrp0)} odečteme ${czText(w)} a vydělíme ${czText(slope)}.`,
+        [line(`${cz(w)}=${cz(mrp0)}-${cz(slope)}L`), line(`${cz(slope)}L=${cz(mrp0 - w)}`), result(`L=${cz(L)}`)], null,
+        [['L', 'kolik pracovníků najmout']]),
       STEP('Graf', `Na svislou osu patří w (cena práce), na vodorovnou L. MRP = D je přímka z ${czText(mrp0)} do bodu ${czText(Math.round((mrp0 / slope) * 100) / 100)} na vodorovné ose (${czText(mrp0)} : ${czText(slope)}). MFC je vodorovná na úrovni ${czText(w)}. Z jejich průsečíku vedeme kolmici na osu a popíšeme optimum L = ${czText(L)}.`, null, graph),
     ],
   };

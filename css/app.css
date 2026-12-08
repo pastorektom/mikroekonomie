@@ -386,6 +386,21 @@ body[data-route="topic"] .main { padding-bottom: calc(var(--tabbar-h) + 48px + e
 /* ---------- přihlášení ---------- */
 
 body[data-auth="login"] .sidebar { display: none; }
+
+/* zajetí levého panelu (jen na širokém displeji, na úzkém je z panelu jen horní lišta) */
+.sidebar-hide, .sidebar-show { display: none; }
+@media (min-width: 900px) {
+  .sidebar-hide, .sidebar-show {
+    min-height: 40px; padding: 6px 14px; border-radius: var(--radius-ctl); border: 1.5px solid var(--line);
+    background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; font-size: var(--step--1); cursor: pointer;
+  }
+  .sidebar-hide { display: block; align-self: flex-start; margin: 0 10px 14px; flex: none; }
+  body[data-sidebar="hidden"] .shell { display: block; }
+  body[data-sidebar="hidden"] .sidebar { display: none; }
+  body[data-sidebar="hidden"] .sidebar-show { display: block; position: fixed; z-index: 30; top: 10px; left: 10px; }
+  body[data-sidebar="hidden"][data-auth="login"] .sidebar-show { display: none; }
+}
+body[data-auth="login"] .sidebar-show { display: none; }
 body[data-auth="login"] .shell { display: block; }
 .auth-card { max-width: 26rem; margin: 8vh auto 0; background: var(--surface); padding: 28px 24px; border-radius: var(--radius-panel); }
 .notice { padding: 12px 14px; border-radius: var(--radius-ctl); background: color-mix(in srgb, var(--marker) 45%, var(--surface)); }
@@ -472,6 +487,12 @@ body[data-auth="login"] .shell { display: block; }
 .side-task p { margin: 0 0 0.4em; }
 @media (max-width: 1099px) { .side-task { max-height: 8.5rem; overflow-y: auto; } }
 .side-panel .stepper { padding: 14px; }
+.step-legend { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-frame); background: var(--surface-2); font-size: var(--step--1); }
+.step-legend[hidden] { display: none; }
+.step-legend p { margin: 0 0 4px; font-weight: 700; }
+.step-legend dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 10px; margin: 0; }
+.step-legend dt { font-weight: 700; }
+.step-legend dd { margin: 0; }
 .content { --panel-w: clamp(400px, 38vw, 580px); }
 .content:has(.practice .side-panel:not(:empty), .exam-q:not([hidden]) .side-panel:not(:empty), .exam-review .side-panel:not(:empty)) { padding-bottom: 55vh; padding-bottom: 55dvh; }
 @media (min-width: 1100px) {

@@ -4,6 +4,7 @@
 // nebo SVG z js/viz/* pro step.viz). Jinak se zobrazí step.tex, je-li zadán.
 // opts.disposeStepVisual(target) se zavolá při destroy() (uvolnění pozorovatelů apod.).
 import { renderTex, renderText, h } from '../render.js';
+import { legendFor } from '../glossary.js';
 
 export function clampStep(i, n) {
   if (!(n > 0)) return 0;
@@ -33,12 +34,14 @@ export function mountStepper(el, steps, opts = {}) {
   const captionCount = h(doc, 'span', { class: 'stepper-caption-count', 'aria-hidden': 'true' });
   const text = h(doc, 'div', { class: 'stepper-text prose', 'data-role': 'text' });
   const visual = h(doc, 'div', { class: 'stepper-visual', 'data-role': 'visual' });
+  const legend = h(doc, 'div', { class: 'step-legend', 'data-role': 'legend' });
   const prev = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', 'data-role': 'prev' }, 'Předchozí');
   const next = h(doc, 'button', { type: 'button', class: 'btn btn-primary', 'data-role': 'next' }, 'Další krok');
   const root = h(doc, 'section', { class: 'stepper', 'aria-label': 'Postup krok za krokem' }, [
     h(doc, 'header', { class: 'stepper-head' }, [counter, progress]),
     visual,
     h(doc, 'div', { class: 'stepper-body' }, [captionCount, title, text]),
+    legend,
     h(doc, 'nav', { class: 'stepper-nav', 'aria-label': 'Krokování' }, [prev, next]),
   ]);
   el.appendChild(root);
@@ -57,6 +60,20 @@ export function mountStepper(el, steps, opts = {}) {
     });
     title.textContent = step.title || '';
     renderText(text, step.text || '');
+
+    // „Co je co“: písmena, která si krok sám popsal (step.vars = [[tex, význam]]), a zkratky, které v něm stojí.
+    const words = [...(step.vars || []).map(([tex, meaning]) => [tex, meaning, true]), ...legendFor(step)];
+    legend.textContent = '';
+    legend.hidden = words.length === 0;
+    if (words.length) {
+      const dl = h(doc, 'dl', {});
+      for (const [key, meaning, isTex] of words) {
+        const dt = h(doc, 'dt', {});
+        if (isTex) renderTex(dt, key); else dt.textContent = key;
+        dl.append(dt, h(doc, 'dd', { text: meaning }));
+      }
+      legend.append(h(doc, 'p', { text: 'Co je co' }), dl);
+    }
 
     visual.textContent = '';
     let drawn = false;
