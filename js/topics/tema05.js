@@ -6,6 +6,7 @@
 import {
   int, pick, shuffle, cz, czText, line, result, coef,
 } from './lib.js';
+import { rozhodnutiTest } from './test-zapocet.js';
 
 const TOPIC = 'dokonala-konkurence';
 const mk = (type, over) => ({
@@ -1070,6 +1071,7 @@ const theory = [
     viz: COB_DIV.viz,
     mistakes: ['Divergující pavučina neznamená, že trh nemá rovnováhu. Rovnováha existuje, ale trh se k ní nevrací samovolně.'] },
 ];
+types.unshift(rozhodnutiTest);
 export default {
   id: 'dokonala-konkurence', title: 'Firma v podmínkách dokonalé konkurence', order: 5, theory, types,
 };

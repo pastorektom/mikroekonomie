@@ -198,10 +198,17 @@ function viewHome(main) {
     ]),
   ]));
 
-  main.appendChild(h(doc, 'h2', { class: 'section-title', text: 'Příklady, které budou v zápočtovém testu' }));
+  main.appendChild(h(doc, 'h2', { class: 'section-title', text: 'Tohle je v zápočtovém testu, uč se hlavně toto' }));
   main.appendChild(h(doc, 'div', { class: 'test-picks' }, [
-    testPick('nedokonala-konkurence', 'dominantni-test', 'Oligopol s dominantní firmou', '14 bodů'),
-    testPick('faktory', 'faktor-test', 'Optimum výrobního faktoru', '6 bodů'),
+    testPick('trh', 'posun-test', '1. Posun nabídky a poptávky', '6 bodů'),
+    testPick('spotrebitel', 'elasticita-test', '2. Výdaje a elasticita', '4 body'),
+    testPick('faktory', 'faktor-test', '3. Optimum výrobního faktoru', '5 bodů'),
+    testPick('nabidka', 'naklady-test', '4. Údaj X v tabulce nákladů', '4 body'),
+    testPick('dokonala-konkurence', 'rozhodnuti-test', '5. Vyrábět, nebo skončit', '5 bodů'),
+    testPick('spotrebitel', 'uzitek-test', '6. Mezní užitek', '6 bodů'),
+    testPick('trh', 'strop-test', '7. Cenový strop', '6 bodů'),
+    testPick('nedokonala-konkurence', 'monopol-test', '8. Monopol', '14 bodů'),
+    testPick('nedokonala-konkurence', 'dominantni-test', '8. Nebo oligopol s dominantní firmou', '14 bodů'),
   ]));
 
   main.appendChild(h(doc, 'h2', { class: 'section-title', text: 'Témata' }));

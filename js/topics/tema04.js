@@ -10,6 +10,7 @@ import { minimumOf } from '../econ.js';
 import {
   int, pick, shuffle, cz, czText, line, result, coef,
 } from './lib.js';
+import { nakladyTest } from './test-zapocet.js';
 
 const TOPIC = 'nabidka';
 const mk = (type, over) => ({
@@ -1169,6 +1170,7 @@ const theory = [
     mistakes: ['Elasticita a sklon křivky nejsou totéž: sklon se měří v jednotkách, elasticita v procentech, a proto se mění i po přímce.', 'Elasticita nabídky se obvykle uvádí kladná, na rozdíl od elasticity poptávky.'] },
 ];
 
+types.unshift(nakladyTest);
 export default {
   id: 'nabidka', title: 'Nabídka na trhu výrobků a služeb', order: 4, theory, types,
 };

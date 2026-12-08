@@ -39,7 +39,10 @@ export function formatAnswer(problem) {
     return { tex: `\\begin{array}{${'c'.repeat(cols)}}${value.map((r) => r.map(num).join(' & ')).join(' \\\\ ')}\\end{array}` };
   }
   if (kind === 'whiteboard') return { text: 'Vzorový graf je vedle tvé kresby.' };
-  if (kind === 'parts') return { text: value.map((p) => `${p.label}: ${String(Math.round(p.value * 1000) / 1000).replace('.', ',')}`).join('\n') };
+  if (kind === 'parts') {
+    const shown = (p) => (p.options ? p.options.find((o) => o.id === p.value)?.text : String(Math.round(p.value * 1000) / 1000).replace('.', ','));
+    return { text: value.map((p) => `${p.label}: ${shown(p)}`).join('\n') };
+  }
   if (Array.isArray(value)) return { text: value.map((x) => (Array.isArray(x) ? `(${x.join(', ')})` : String(x))).join('; ') };
   return { text: String(value ?? '') };
 }

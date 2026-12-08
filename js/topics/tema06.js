@@ -11,6 +11,7 @@ import { dominantniTest } from './test-priklady.js';
 import {
   int, pick, shuffle, cz, czText, line, result, coef,
 } from './lib.js';
+import { monopolTest } from './test-zapocet.js';
 
 const TOPIC = 'nedokonala-konkurence';
 const mk = (type, over) => ({
@@ -997,6 +998,7 @@ const theory = [
 // Příklad, o kterém vyučující řekl, že bude v zápočtovém testu, stojí na začátku nabídky.
 types.unshift(dominantniTest);
 
+types.splice(types.findIndex((t) => t.id === 'dominantni-test') + 1, 0, monopolTest);
 export default {
   id: 'nedokonala-konkurence', title: 'Nedokonalá konkurence', order: 6, theory, types,
 };

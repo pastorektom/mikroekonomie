@@ -7,23 +7,7 @@ import { makeRng } from '../js/rng.js';
 import { mountStepper } from '../js/ui/stepper.js';
 import { dominantniTest, faktorTest } from '../js/topics/test-priklady.js';
 import { stepVisual, disposeStepVisual } from '../js/viz/step.js';
-
-const numbers = (tex) => (String(tex)
-  .replace(/\\htmlClass\{[^}]*\}/g, '')
-  .replace(/\\,/g, '').replace(/\{,\}/g, ',')
-  .replace(/\^\{?2\}?/g, '')            // druhá mocnina
-  .replace(/_\{[^}]*\}|_\w/g, '')       // dolní indexy
-  .match(/\d+(,\d+)?/g) || []);
-const result = (tex) => numbers(String(tex).split(/=|\\doteq/).pop()).slice(-1);
-
-function check(p, label) {
-  p.solution.forEach((step, i) => {
-    const board = step.board || [];
-    const known = new Set([...(step.from || []).flatMap(([k]) => numbers(k)), ...board.flatMap((l) => result(l.tex))]);
-    for (const l of board) for (const n of numbers(l.tex)) assert.ok(known.has(n), `${label}, krok ${i + 1} „${step.title}“: číslo ${n} se objevilo odnikud (${l.tex})`);
-    if (board.length) assert.ok((step.from || []).length, `${label}, krok ${i + 1}: chybí „Odkud jsou čísla“`);
-  });
-}
+import { checkOrigins as check } from './helpers/puvod.js';
 
 test('oligopol z testu: žádné číslo v postupu není odnikud', () => {
   check(dominantniTest.solve({ A: 5000, B: 2.5, a: 3400, b: 2, F: 300000, c: 1000 }), 'ruční');

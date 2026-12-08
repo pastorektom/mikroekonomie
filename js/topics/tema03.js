@@ -4,6 +4,7 @@
 import {
   int, pick, shuffle, cz, czText, line, result, coef,
 } from './lib.js';
+import { elasticitaTest, uzitekTest } from './test-zapocet.js';
 
 const TOPIC = 'spotrebitel';
 const mk = (type, over) => ({
@@ -1214,6 +1215,7 @@ const theory = [
     mistakes: ['Znaménko křížové elasticity rozhoduje: plus znamená substituty, mínus komplementy. Statky bez vazby mají nulu.', 'U důchodové elasticity se znaménko nezahazuje. Záporná hodnota prozrazuje podřadný statek.'] },
 ];
 
+types.unshift(elasticitaTest, uzitekTest);
 export default {
   id: TOPIC, title: 'Chování spotřebitele a formování poptávky', order: 3, theory, types,
 };

@@ -16,6 +16,7 @@ import { equilibrium } from '../econ.js';
 import {
   int, pick, shuffle, cz, czText, line, result, coef, supplyExpr, demandExpr, marketViz, inverseMarketViz,
 } from './lib.js';
+import { posunTest, stropTest } from './test-zapocet.js';
 
 const TOPIC = 'trh';
 const mk = (type, over) => ({
@@ -588,6 +589,7 @@ const theory = [
 // poslední oddíl: graf s vodorovnou čárou stropu pod rovnováhou
 theory[theory.length - 1].viz = view([D0, S0, { expr: '20', label: 'Pmax', color: 'accent', dashed: true }], { points: [{ x: 40, y: 30, label: 'E' }, { x: 30, y: 20, label: 'QS' }, { x: 60, y: 20, label: 'QD' }] });
 
+types.unshift(posunTest, stropTest);
 export default {
   id: 'trh', title: 'Trh a tržní mechanismus', order: 2, theory, types,
 };

@@ -95,7 +95,9 @@ export function createAnswerInput(doc, spec, { onSubmit } = {}) {
     const inputs = [];
     const box = h(doc, 'div', { class: 'parts-list', role: 'group', 'aria-label': 'Odpovědi po částech' });
     for (const p of v) {
-      const input = mathField(doc, { 'aria-label': p.label, placeholder: 'Číslo' });
+      const input = p.options
+        ? h(doc, 'select', { class: 'answer-input', 'aria-label': p.label }, [{ id: '', text: 'Vyber…' }, ...p.options].map((o) => h(doc, 'option', { value: o.id, text: o.text })))
+        : mathField(doc, { 'aria-label': p.label, placeholder: 'Číslo' });
       bindEnter(input, onSubmit);
       inputs.push(input);
       box.appendChild(h(doc, 'label', { class: 'part-row' }, [h(doc, 'span', { class: 'part-label', text: p.label }), input]));

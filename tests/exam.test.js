@@ -40,9 +40,9 @@ test('buildExam: součet bodů je přesně maximum a stejný seed dá stejný te
   }
 });
 
-test('buildExam: z každého hotového tématu je aspoň jedna úloha a různé seedy dávají různé testy', () => {
-  const ready = topics.filter((t) => t.types.some((ty) => ty.generate(makeRng(1)).part === 'zapocet'));
-  const exam = buildExam('zapocet', topics, makeRng(11));
+test('buildExam: bez pevné stavby je z každého hotového tématu aspoň jedna úloha; různé seedy dávají různé testy', () => {
+  const ready = topics.filter((t) => t.types.some((ty) => ty.generate(makeRng(1)).part === 'zkouska'));
+  const exam = buildExam('zkouska', topics, makeRng(11));
   for (const t of ready) assert.ok(exam.some((p) => p.topic === t.id), `chybí téma ${t.id}`);
   assert.notDeepEqual(buildExam('zapocet', topics, makeRng(1)).map((p) => p.task), buildExam('zapocet', topics, makeRng(2)).map((p) => p.task));
 });

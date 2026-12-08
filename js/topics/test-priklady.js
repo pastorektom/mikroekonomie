@@ -1,12 +1,12 @@
 // Dva příklady, o kterých vyučující na semináři řekl, že budou v zápočtovém testu: oligopol s dominantní firmou
-// (14 bodů) a optimum výrobního faktoru u dokonale konkurenční firmy (6 bodů). Čísla se generují, postup je
-// stejný jako na semináři. Typy s polem `exam` se do zápočtu nanečisto zařazují vždy s uvedeným počtem bodů.
+// (14 bodů) a optimum výrobního faktoru u dokonale konkurenční firmy (5 až 6 bodů). Čísla se generují, postup je
+// stejný jako na semináři. Zápočet nanečisto skládá úlohy podle pole `exam` (pořadí a body), ostatní úlohy jsou v test-zapocet.js.
 import { int, pick, cz, czText, line, result } from './lib.js';
 
-const STEP = (title, text, board, viz, vars) => ({ title, text, ...(board ? { board } : {}), ...(viz ? { viz } : {}), ...(vars ? { vars } : {}) });
+export const STEP = (title, text, board, viz, vars) => ({ title, text, ...(board ? { board } : {}), ...(viz ? { viz } : {}), ...(vars ? { vars } : {}) });
 // Malý krok: nejdřív slovy co dělat, pak výpočet a u každého čísla odkud se vzalo (from = [[číslo v TeXu, původ]]).
-const KROK = (title, text, board, from, vars) => ({ title, text, board, from, textFirst: true, ...(vars ? { vars } : {}) });
-const nice = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10].find((f) => f * p >= v - 1e-9) * p; };
+export const KROK = (title, text, board, from, vars) => ({ title, text, board, from, textFirst: true, ...(vars ? { vars } : {}) });
+export const nice = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10].find((f) => f * p >= v - 1e-9) * p; };
 
 // ---------- oligopol s dominantní firmou ----------
 // Tržní poptávka P = A − B·Q, poptávka po dominantní firmě P = a − b·q, její náklady TC = F + c·q.
@@ -24,7 +24,7 @@ function solveDominant({ A, B, a, b, F, c }) {
 
 const tick = (v) => ({ v, label: czText(Math.round(v * 100) / 100) });
 // Stejná hodnota na jedné ose se vypíše jen jednou.
-const ticks = (...values) => [...new Set(values)].map(tick);
+export const ticks = (...values) => [...new Set(values)].map(tick);
 
 function graphDominant(d, s) {
   const { A, B, a, b, c } = d;
@@ -132,7 +132,7 @@ function genDominant(rng) {
 }
 
 export const dominantniTest = {
-  id: 'dominantni-test', title: 'Z testu: oligopol s dominantní firmou (14 b)', exam: { points: 14 },
+  id: 'dominantni-test', title: 'Z testu 8: oligopol s dominantní firmou (14 b)', exam: { slot: 8, points: 14 },
   generate: (rng) => genDominant(rng), solve: (d) => buildDominant(d),
 };
 
@@ -157,7 +157,7 @@ function buildFaktor({ m, n, price, w }) {
     },
   };
   return {
-    id: 'faktor-test', topic: 'faktory', type: 'faktor-test', seed: 0, part: 'zapocet', points: 6,
+    id: 'faktor-test', topic: 'faktory', type: 'faktor-test', seed: 0, part: 'zapocet', points: 5,
     data: { m, n, price, w },
     task: `Určete optimum spotřeby výrobního faktoru L u dokonale konkurenční firmy. Krátkodobá produkční funkce je $Q=${cz(m)}L-${cz(n)}L^2$, cena produkce $P_Q=${cz(price)}$ a cena výrobního faktoru $P_L=${cz(w)}$ Kč. Napište funkci $MRP_L$ (průsečík se svislou osou a pokles na jednotku L), optimální množství L a výsledek znázorněte i graficky na tabuli.`,
     answerSpec: {
@@ -203,6 +203,6 @@ function genFaktor(rng) {
 }
 
 export const faktorTest = {
-  id: 'faktor-test', title: 'Z testu: optimum výrobního faktoru (6 b)', exam: { points: 6 },
+  id: 'faktor-test', title: 'Z testu 3: optimum výrobního faktoru (5 b)', exam: { slot: 3, points: 5 },
   generate: (rng) => genFaktor(rng), solve: (d) => buildFaktor(d),
 };

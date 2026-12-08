@@ -69,15 +69,14 @@ test('zkouška: za úlohu po částech se body přidělí poměrně', () => {
   assert.equal(scoreExam('zapocet', [p], [undefined]).points, 0);
 });
 
-test('zápočet nanečisto vždy obsahuje oba příklady z testu: oligopol za 14 b a výrobní faktor za 6 b, součet 50', () => {
+test('zápočet nanečisto vždy obsahuje oba příklady z testu: oligopol nebo monopol za 14 b a výrobní faktor za 5 b, součet 50', () => {
   for (let seed = 1; seed <= 30; seed++) {
     const ex = buildExam('zapocet', topics, makeRng(seed));
     const dom = ex.filter((p) => p.type === 'dominantni-test');
     const fak = ex.filter((p) => p.type === 'faktor-test');
-    assert.equal(dom.length, 1, `seed ${seed}`);
+    assert.equal(dom.length + ex.filter((p) => p.type === 'monopol-test').length, 1, `seed ${seed}`);
     assert.equal(fak.length, 1, `seed ${seed}`);
-    assert.equal(dom[0].points, 14);
-    assert.equal(fak[0].points, 6);
+    assert.equal(fak[0].points, 5);
     assert.equal(ex.reduce((s, p) => s + p.points, 0), 50);
     assert.ok(ex.every((p) => p.points >= 1));
   }

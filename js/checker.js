@@ -66,12 +66,14 @@ function checkTable(spec, input) {
   return wrong ? WRONG : OK;
 }
 
-// Úloha po částech: spec.value = [{ id, label, value, tol?, abs? }], vstup = pole textů ve stejném pořadí.
+// Úloha po částech: spec.value = [{ id, label, value, tol?, abs?, options? }], vstup = pole textů ve stejném pořadí.
+// Část s options = [{ id, text }] je výběr z nabídky a value je id správné možnosti.
 // checkParts vrací správnost jednotlivých částí (pro částečné body a označení polí).
 export function checkParts(spec, input) {
   return (spec?.value || []).map((part, i) => {
     const s = Array.isArray(input) ? input[i] : undefined;
     if (typeof s !== 'string' || s.trim() === '') return false;
+    if (part.options) return s === part.value;
     const r = readNumber(s, part);
     if (r.err) return false;
     const want = Number(part.value);
@@ -83,7 +85,7 @@ function checkAllParts(spec, input) {
   if (!Array.isArray(input)) return SYNTAX;
   for (const [i, part] of spec.value.entries()) {
     const s = input[i];
-    if (typeof s === 'string' && s.trim() !== '' && readNumber(s, part).err === 'syntax') return SYNTAX;
+    if (!part.options && typeof s === 'string' && s.trim() !== '' && readNumber(s, part).err === 'syntax') return SYNTAX;
   }
   return checkParts(spec, input).every(Boolean) ? OK : WRONG;
 }

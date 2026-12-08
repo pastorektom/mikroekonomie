@@ -67,7 +67,7 @@ export function mountExam(el, kind, opts = {}) {
   problems = build(kind, opts.topics || [], rng);
   const intro = h(doc, 'section', { class: 'exam-intro' }, [
     h(doc, 'p', { class: 'lede', text: kind === 'zapocet'
-      ? `Zápočtový test nanečisto: ${cfg.max} bodů, na zápočet je potřeba ${cfg.min} bodů, čas ${cfg.minutes} minut. Úlohy odpovídají příkladům ze cvičení.`
+      ? `Zápočtový test nanečisto: ${cfg.max} bodů, na zápočet je potřeba ${cfg.min} bodů, čas ${cfg.minutes} minut. Stavba je stejná jako u testu z minulého roku: 8 úloh se stejnými body, jen s jinými čísly.`
       : `Zkouška nanečisto: ${cfg.max} bodů, minimum ${cfg.min} bodů, čas ${cfg.minutes} minut. Otázky jsou na grafy, vztahy a definice ze všech témat.` }),
     h(doc, 'ul', { class: 'exam-rules' }, [
       h(doc, 'li', { text: 'Po spuštění běží odpočet. Když vyprší, test se odevzdá sám.' }),

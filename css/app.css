@@ -607,6 +607,9 @@ body[data-auth="login"] .shell { display: block; }
 /* na širším displeji popisek vedle pole, ať se všechny části vejdou na obrazovku */
 @media (min-width: 640px) { .part-row { grid-template-columns: minmax(0, 1fr) minmax(0, 12rem); align-items: center; gap: 12px; padding: 6px 12px; } }
 .part-label { font-weight: 600; font-size: var(--step--1); }
+/* výběr z nabídky má dlouhé texty, proto je pod popiskem přes celou šířku */
+.part-row:has(select) { grid-template-columns: minmax(0, 1fr); }
+.part-row select.answer-input { font-size: 1rem; }
 .reveal-value { white-space: pre-line; }
 
 /* ---------- příklady z testu na domovské stránce ---------- */

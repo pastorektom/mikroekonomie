@@ -45,33 +45,42 @@ function shuffled(rng, list) {
   return a;
 }
 
-// Sestaví test: úlohy z hotových témat se střídají po tématech, aby z každého něco bylo; body se rozdělí
-// celočíselně tak, že jejich součet je přesně maximum testu. Stejný rng dá stejný test.
+// Test s pevnou stavbou: typy s polem exam ({ slot, points }) tvoří jednotlivé úlohy v daném pořadí.
+// Když má jedno místo víc typů (monopol, nebo oligopol), vybere se jeden.
+function blueprint(kind, topics, rng) {
+  const slots = new Map();
+  for (const topic of topics) {
+    for (const type of topic.types || []) {
+      if (!type.exam || partOf(type) !== kind) continue;
+      if (!slots.has(type.exam.slot)) slots.set(type.exam.slot, []);
+      slots.get(type.exam.slot).push({ topic, type });
+    }
+  }
+  return [...slots.keys()].sort((a, b) => a - b).map((key) => {
+    const options = slots.get(key);
+    const { topic, type } = options[Math.floor(rng() * options.length)];
+    return { ...type.generate(makeRng(seedFrom(rng))), topic: topic.id, type: type.id, part: kind, points: type.exam.points };
+  });
+}
+
+// Sestaví test. Má-li druh testu pevnou stavbu, použije se ta. Jinak se úlohy z hotových témat střídají po
+// tématech, aby z každého něco bylo, a body se rozdělí celočíselně tak, že jejich součet je přesně maximum testu.
+// Stejný rng dá stejný test.
 export function buildExam(kind, topics, rng) {
   const cfg = EXAMS[kind];
   if (!cfg) return [];
+  const fixed = blueprint(kind, topics, rng);
+  if (fixed.length) return fixed;
   const ready = [...topics]
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-    .map((t) => ({ topic: t, types: shuffled(rng, (t.types || []).filter((ty) => partOf(ty) === kind && !ty.exam)), next: 0 }))
+    .map((t) => ({ topic: t, types: shuffled(rng, (t.types || []).filter((ty) => partOf(ty) === kind)), next: 0 }))
     .filter((t) => t.types.length > 0);
-  // Typy s polem exam (příklady, o kterých vyučující řekl, že v testu budou) se zařadí vždy, s pevnými body.
-  const fixed = [];
-  for (const t of topics) {
-    for (const ty of t.types || []) {
-      if (ty.exam && partOf(ty) === kind) fixed.push({ ...ty.generate(makeRng(seedFrom(rng))), topic: t.id, type: ty.id, part: kind, points: ty.exam.points });
-    }
-  }
-  if (ready.length === 0 && fixed.length === 0) return [];
-  const fixedPoints = fixed.reduce((s, p) => s + p.points, 0);
-  const rest = cfg.max - fixedPoints;
-  const covered = new Set(fixed.map((p) => p.topic));
-  const slots = ready.filter((r) => !covered.has(r.topic.id)).concat(ready.filter((r) => covered.has(r.topic.id)));
-  const missing = ready.filter((r) => !covered.has(r.topic.id)).length;
-  const count = slots.length === 0 ? 0 : Math.min(rest, Math.max(cfg.count - fixed.length, missing));
+  if (ready.length === 0) return [];
+  const count = Math.min(cfg.max, Math.max(cfg.count, ready.length));
   const problems = [];
   const seen = new Set();
   for (let i = 0; i < count; i++) {
-    const slot = slots[i % slots.length];
+    const slot = ready[i % ready.length];
     let problem = null;
     for (let attempt = 0; attempt < 8 && !problem; attempt++) {
       const type = slot.types[(slot.next + attempt) % slot.types.length];
@@ -82,9 +91,9 @@ export function buildExam(kind, topics, rng) {
     slot.next++;
     problems.push(problem);
   }
-  const base = count ? Math.floor(rest / count) : 0;
-  const extra = count ? rest - base * count : 0;
-  return [...fixed, ...problems.map((p, i) => ({ ...p, part: kind, points: base + (i < extra ? 1 : 0) }))];
+  const base = Math.floor(cfg.max / count);
+  const extra = cfg.max - base * count;
+  return problems.map((p, i) => ({ ...p, part: kind, points: base + (i < extra ? 1 : 0) }));
 }
 
 const hasValue = (v) => (typeof v === 'string' ? v.trim() !== '' : Array.isArray(v) ? v.some((x) => (Array.isArray(x) ? x.some((y) => String(y).trim() !== '') : String(x).trim() !== '')) : typeof v === 'boolean');
