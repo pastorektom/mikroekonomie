@@ -312,7 +312,7 @@ function buildStrop({ A, B, C, D, strop }) {
       KROK('b) Co z toho vznikne', 'Lidé chtějí víc, než se vyrobí: vznikne nedostatek. Odečti obě množství.',
         [result(`${cz(QD)}-${cz(QS)}=${cz(rozdil)}`)],
         [[cz(QD), 'krok 4'], [cz(QS), 'krok 5']]),
-      STEP('c) Graf', `Poptávka vede z ${czText(A)} na svislé ose do ${czText(round2(A / B))} na vodorovné. Nabídka začíná v ${czText(C)} na svislé ose a stoupá. Rovnováha E je (${czText(Q)}; ${czText(P)}). Strop je vodorovná čára na ${czText(strop)}, nedostatek je úsek mezi ${czText(QS)} a ${czText(QD)}.`, null, graph),
+      STEP('c) Graf', `Poptávka vede z ${czText(A)} na svislé ose (to je cena při nulovém množství) do ${czText(round2(A / B))} na vodorovné (cena nula: ${czText(A)} : ${czText(B)}, tedy první číslo děleno číslem u Q). Nabídka začíná v ${czText(C)} na svislé ose a stoupá. Rovnováha E je (${czText(Q)}; ${czText(P)}). Strop je vodorovná čára na ${czText(strop)}, nedostatek je úsek mezi ${czText(QS)} a ${czText(QD)}.`, null, graph),
     ],
   });
 }
@@ -399,7 +399,7 @@ function buildMonopol({ A, B, c, F }) {
       KROK('d) Elasticita', `Zadání začíná „P =“, proto: jedna děleno číslem u Q, krát cena děleno množstvím. Mínus se nepíše. (Kdyby začínalo „Q =“, násobíš přímo tím číslem.)`,
         [result(`E=\\frac{1}{${cz(B)}}\\cdot\\frac{${cz(P)}}{${cz(Q)}}=${cz(E)}`)],
         [['1', 'patří do vzorce'], [cz(B), 'zadání: číslo u Q'], [cz(P), 'krok 5'], [cz(Q), 'krok 4']]),
-      STEP('e) Graf', `Poptávka D vede z ${czText(A)} do ${czText(round2(A / B))}. MR začíná ve stejném bodě a končí v polovině, v ${czText(round2(A / (2 * B)))}. MC je vodorovná na ${czText(c)}. Z průsečíku MR a MC jdi nahoru na poptávku: Q = ${czText(Q)}, P = ${czText(P)}. Vyznač AC = ${czText(round2(AC))}, obdélník zisku a trojúhelník CS.`, null, graph),
+      STEP('e) Graf', `Poptávka D vede z ${czText(A)} (to je cena při nulovém množství) do ${czText(round2(A / B))} (${czText(A)} : ${czText(B)}). MR začíná ve stejném bodě a končí v polovině, v ${czText(round2(A / (2 * B)))} (${czText(A)} : ${czText(2 * B)}, tedy dvojnásobné číslo u Q). MC je vodorovná na ${czText(c)}. Z průsečíku MR a MC jdi nahoru na poptávku: Q = ${czText(Q)}, P = ${czText(P)}. Vyznač AC = ${czText(round2(AC))}, obdélník zisku a trojúhelník CS.`, null, graph),
     ],
   });
 }

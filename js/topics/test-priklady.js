@@ -109,7 +109,7 @@ function buildDominant(d) {
       KROK('e) Jak moc lidé reagují na zdražení', `Vzorec se naučit nazpaměť: jedna děleno číslem u Q, krát cena děleno množstvím. Mínus se nepíše. Vyšlo ${czText(Math.round(s.E * 100) / 100)}, to je ${s.E < 1 ? 'méně než 1: poptávka je nepružná, na zdražení lidé reagují málo' : s.E > 1 ? 'více než 1: poptávka je pružná, na zdražení lidé reagují silně' : 'přesně 1: poptávka je jednotkově pružná'}.`,
         [result(`E=\\frac{1}{${cz(B)}}\\cdot\\frac{${cz(s.P)}}{${cz(s.QT)}}\\doteq ${cz(Math.round(s.E * 100) / 100)}`)],
         [['1', 'patří do vzorce'], [cz(B), 'ze zadání (1. vzorec): číslo u Q'], [cz(s.P), 'krok 5: cena'], [cz(s.QT), 'krok 8: množství na trhu']]),
-      STEP('f) Graf', `Postup kreslení: 1) tržní poptávka z ${czText(A)} do ${czText(A / B)}, 2) poptávka po dominantní firmě z ${czText(a)} do ${czText(a / b)}, 3) MR ze stejného bodu ${czText(a)} do poloviny, tedy ${czText(a / (2 * b))}, 4) vodorovná MC na ${czText(c)}. Z průsečíku MR a MC jdeme nahoru na poptávku po firmě (q = ${czText(s.q)}, cena ${czText(s.P)}). Při stejné ceně leží na tržní poptávce QT = ${czText(s.QT)}. Nezapomeň vyznačit: AC = ${czText(Math.round(s.AC * 100) / 100)} a obdélník zisku, konkurenční lem mezi q a QT, trojúhelník CS pod tržní poptávkou nad cenou.`, null, graph),
+      STEP('f) Graf', `Postup kreslení: 1) tržní poptávka z ${czText(A)} do ${czText(A / B)} (${czText(A)} : ${czText(B)}, tedy první číslo děleno číslem u Q; tam je cena nula), 2) poptávka po dominantní firmě z ${czText(a)} do ${czText(a / b)} (${czText(a)} : ${czText(b)}, tedy první číslo děleno číslem u q), 3) MR ze stejného bodu ${czText(a)} do poloviny, tedy ${czText(a / (2 * b))}, 4) vodorovná MC na ${czText(c)}. Z průsečíku MR a MC jdeme nahoru na poptávku po firmě (q = ${czText(s.q)}, cena ${czText(s.P)}). Při stejné ceně leží na tržní poptávce QT = ${czText(s.QT)}. Nezapomeň vyznačit: AC = ${czText(Math.round(s.AC * 100) / 100)} a obdélník zisku, konkurenční lem mezi q a QT, trojúhelník CS pod tržní poptávkou nad cenou.`, null, graph),
     ],
   };
 }
@@ -184,7 +184,7 @@ function buildFaktor({ m, n, price, w }) {
       KROK('Porovnej se mzdou a máš výsledek', `Najímáš, dokud pracovník vydělá aspoň tolik, kolik stojí. Polož to rovné mzdě a osamostatni L: číslo bez L přehoď na druhou stranu a vyděl číslem u L.`,
         [line(`${cz(mrp0)}-${cz(slope)}L=${cz(w)}`), line(`${cz(slope)}L=${cz(mrp0)}-${cz(w)}`), line(`${cz(slope)}L=${cz(mrp0 - w)}`), result(`L=${cz(mrp0 - w)}:${cz(slope)}=${cz(L)}`)],
         [[cz(mrp0), 'krok 3'], [cz(slope), 'krok 3'], [cz(w), 'zadání: mzda']]),
-      STEP('Graf', `Na svislou osu patří w (cena práce), na vodorovnou L. MRP = D je přímka z ${czText(mrp0)} do bodu ${czText(Math.round((mrp0 / slope) * 100) / 100)} na vodorovné ose (${czText(mrp0)} : ${czText(slope)}). MFC je vodorovná na úrovni ${czText(w)}. Z jejich průsečíku vedeme kolmici na osu a popíšeme optimum L = ${czText(L)}.`, null, graph),
+      STEP('Graf', `Na svislou osu patří w (cena práce), na vodorovnou L. MRP = D je přímka. Začíná nahoře na ${czText(mrp0)} (to je číslo bez L ve vzorci MRP). Dole končí tam, kde je MRP nula: ${czText(mrp0)} − ${czText(slope)}L = 0, tedy L = ${czText(mrp0)} : ${czText(slope)} = ${czText(Math.round((mrp0 / slope) * 100) / 100)} (${czText(slope)} je číslo u L ve vzorci MRP). MFC je vodorovná na úrovni ${czText(w)}. Z jejich průsečíku vedeme kolmici na osu a popíšeme optimum L = ${czText(L)}.`, null, graph),
     ],
   };
 }
@@ -196,7 +196,7 @@ function genFaktor(rng) {
     const L = 20 * int(rng, 3, 20);
     const k = pick(rng, [50, 100, 150, 200]);
     const m = k + 2 * n * L;
-    if (!Number.isInteger(m)) continue;
+    if (!Number.isInteger(m) || k < 0.25 * m) continue; // optimum nesmí ležet těsně u konce čáry MRP, graf by byl nečitelný
     return buildFaktor({ m, n, price, w: price * k });
   }
   return buildFaktor({ m: 300, n: 0.5, price: 10, w: 500 });

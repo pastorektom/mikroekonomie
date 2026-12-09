@@ -206,3 +206,11 @@ test('popisek křivky se dá umístit vpravo od zvoleného místa na ní (labelA
   // x = 2 z rozsahu 0–10 leží v první čtvrtině grafu (šířka viewBoxu 420)
   assert.ok(Number(label.getAttribute('x')) > 100 && Number(label.getAttribute('x')) < 140, label.getAttribute('x'));
 });
+
+test('faktor z testu: optimum leží aspoň o čtvrtinu před koncem čáry MRP, ať se popisky v grafu nepřekrývají', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const { data } = faktorTest.generate(makeRng(seed));
+    const mrp0 = data.price * data.m;
+    assert.ok(data.w >= 0.25 * mrp0, `seed ${seed}: mzda ${data.w}, začátek MRP ${mrp0}`);
+  }
+});
