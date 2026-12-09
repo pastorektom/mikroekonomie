@@ -122,46 +122,131 @@ export const elasticitaTest = {
 };
 
 // ---------- 4) chybějící údaj v tabulce nákladů ----------
-function buildNaklady({ q1, afc, avc, mc }) {
-  const FC = afc * q1;
-  const VC = avc * 3;
-  const TC3 = FC + VC;
-  const X = TC3 + mc;
-  const rows = [1, 2, 3, 4].map((q) => `${q} & & & ${q === 4 ? 'X' : ''} & ${q === 4 ? cz(mc) : ''} & ${q === q1 ? cz(afc) : ''} & ${q === 3 ? cz(avc) : ''}`);
-  return problem('naklady-test', 'nabidka', 4, { q1, afc, avc, mc }, {
-    task: 'Doplňte chybějící údaj X v tabulce nákladů (celkové náklady při Q = 4). Vyplňte i mezivýsledky.',
-    promptTex: `\\begin{array}{c|c|c|c|c|c|c} Q & FC & VC & TC & MC & AFC & AVC \\\\ \\hline ${rows.join(' \\\\ ')} \\end{array}`,
-    answerSpec: { kind: 'parts', value: [
-      { id: 'FC', label: 'Fixní náklady FC', value: FC },
-      { id: 'VC', label: 'Variabilní náklady VC při Q = 3', value: VC },
-      { id: 'TC3', label: 'Celkové náklady TC při Q = 3', value: TC3 },
-      { id: 'X', label: 'X (celkové náklady TC při Q = 4)', value: X },
-    ] },
-    conclusion: `FC = ${czText(FC)}, VC = ${czText(VC)}, TC(3) = ${czText(TC3)}, X = ${czText(X)}.`,
-    solution: [
-      KROK('Co máš v zadání a co hledáme', 'Hledáme X, tedy všechny náklady na 4 kusy. V tabulce jsou jen tři čísla, z každého něco dopočítáš.',
-        [line(`AFC=${cz(afc)}`), line(`AVC=${cz(avc)}`), line(`MC=${cz(mc)}`), line('X=\\,?')],
-        [[cz(afc), `tabulka: sloupec AFC, řádek Q = ${q1}`], [cz(avc), 'tabulka: sloupec AVC, řádek Q = 3'], [cz(mc), 'tabulka: sloupec MC, řádek Q = 4']],
-        [['AFC', 'stálý náklad na jeden kus'], ['AVC', 'proměnlivý náklad na jeden kus'], ['MC', 'o kolik zdraží výroba dalším kusem']]),
-      KROK('Stálé náklady', `„Na jeden kus“ krát počet kusů dá celek. Stálé náklady jsou ve všech řádcích stejné.`,
-        [result(`FC=${cz(afc)}\\cdot ${cz(q1)}=${cz(FC)}`)],
-        [[cz(afc), 'tabulka: AFC'], [cz(q1), 'počet kusů v tom řádku (sloupec Q)']]),
-      KROK('Proměnlivé náklady na 3 kusy', 'Zase náklad na jeden kus krát počet kusů.',
-        [result(`VC=${cz(avc)}\\cdot 3=${cz(VC)}`)],
-        [[cz(avc), 'tabulka: AVC'], ['3', 'počet kusů v tom řádku']]),
-      KROK('Všechny náklady na 3 kusy', 'Sečti stálé a proměnlivé.',
-        [result(`TC=${cz(FC)}+${cz(VC)}=${cz(TC3)}`)],
-        [[cz(FC), 'krok 2'], [cz(VC), 'krok 3']]),
-      KROK('X: náklady na 4 kusy', 'Čtvrtý kus zdražil výrobu přesně o MC. Přičti ho k nákladům na 3 kusy.',
-        [result(`X=${cz(TC3)}+${cz(mc)}=${cz(X)}`)],
-        [[cz(TC3), 'krok 4'], [cz(mc), 'tabulka: MC v řádku Q = 4']]),
-    ],
+// Tabulka má sloupce Q, FC, VC, TC, MC, AC, AFC, AVC a řádky Q = 1 až 4. Zadané jsou tři čísla a X je v kterékoli
+// jiné buňce. Aplikace vylosuje celou správnou tabulku, vybere X a tři zadaná čísla, ze kterých jde X dopočítat,
+// a postup se složí z kroků, které k X skutečně vedou.
+const COLS = ['FC', 'VC', 'TC', 'MC', 'AC', 'AFC', 'AVC'];
+const ROWS = [1, 2, 3, 4];
+const ck = ([c, q]) => (c === 'FC' ? 'FC' : `${c}${q}`); // FC je v celé tabulce jedno číslo
+const texLabel = ([c, q]) => (c === 'FC' ? 'FC' : `${c}_{${q}}`);
+const textLabel = ([c, q]) => (c === 'FC' ? 'FC (stálé náklady)' : `${c} při Q = ${q}`);
+
+// Vztahy mezi buňkami: out vznikne z ins operací k (times, over, plus, minus, same); n je počet kusů.
+const RULES = [];
+for (const q of ROWS) {
+  const R = (out, ins, k, why, n) => RULES.push({ out, ins, k, why, n });
+  R(['AFC', q], [['FC', 1]], 'over', 'Stálé náklady na jeden kus: celkové stálé náklady vyděl počtem kusů.', q);
+  R(['FC', 1], [['AFC', q]], 'times', '„Na jeden kus“ krát počet kusů dá celek. Stálé náklady jsou ve všech řádcích stejné.', q);
+  R(['AVC', q], [['VC', q]], 'over', 'Proměnlivé náklady na jeden kus: celkové proměnlivé náklady vyděl počtem kusů.', q);
+  R(['VC', q], [['AVC', q]], 'times', '„Na jeden kus“ krát počet kusů dá celek.', q);
+  R(['AC', q], [['TC', q]], 'over', 'Celkový náklad na jeden kus: všechny náklady vyděl počtem kusů.', q);
+  R(['TC', q], [['AC', q]], 'times', '„Na jeden kus“ krát počet kusů dá celek.', q);
+  R(['TC', q], [['FC', 1], ['VC', q]], 'plus', 'Celkové náklady jsou stálé plus proměnlivé.');
+  R(['VC', q], [['TC', q], ['FC', 1]], 'minus', 'Od celkových nákladů odečti stálé, zbyde proměnlivá část.');
+  R(['FC', 1], [['TC', q], ['VC', q]], 'minus', 'Od celkových nákladů odečti proměnlivé, zbydou stálé (ve všech řádcích stejné).');
+  if (q === 1) {
+    R(['MC', 1], [['VC', 1]], 'same', 'U prvního kusu je mezní náklad celý proměnlivý náklad, protože stálé se platí i bez výroby.');
+    R(['VC', 1], [['MC', 1]], 'same', 'U prvního kusu se mezní náklad rovná proměnlivým nákladům, protože stálé se platí i bez výroby.');
+  } else {
+    R(['MC', q], [['TC', q], ['TC', q - 1]], 'minus', 'Mezní náklad je o kolik vzrostly celkové náklady oproti předchozímu řádku.');
+    R(['TC', q], [['TC', q - 1], ['MC', q]], 'plus', 'Další kus zdražil výrobu přesně o MC, takže ho přičti k nákladům o řádek výš.');
+    R(['TC', q - 1], [['TC', q], ['MC', q]], 'minus', 'Mezní náklad je rozdíl mezi dvěma řádky, takže od celkových nákladů odečti MC a máš řádek výš.');
+  }
+}
+const apply = (r, v) => {
+  const [a, b] = v;
+  return { times: a * r.n, over: a / r.n, plus: a + b, minus: a - b, same: a }[r.k];
+};
+
+// Z daných buněk dopočítává, dokud nezná X. Vrací pořadí odvozených hodnot a jen ty, které k X vedou.
+function derive(given, x) {
+  const known = new Map(given.map(([c, q, v]) => [ck([c, q]), { value: v, given: true, cell: [c, q] }]));
+  const order = [];
+  for (let moved = true; moved && !known.has(ck(x));) {
+    moved = false;
+    for (const r of RULES) {
+      if (known.has(ck(r.out)) || !r.ins.every((i) => known.has(ck(i)))) continue;
+      const value = Math.round(apply(r, r.ins.map((i) => known.get(ck(i)).value)) * 1e6) / 1e6;
+      known.set(ck(r.out), { value, rule: r, cell: r.out });
+      order.push(ck(r.out));
+      moved = true;
+    }
+  }
+  if (!known.has(ck(x))) return null;
+  const need = new Set();
+  const mark = (key) => { if (need.has(key)) return; need.add(key); const e = known.get(key); e.rule?.ins.forEach((i) => mark(ck(i))); };
+  mark(ck(x));
+  return { known, chain: order.filter((k) => need.has(k)), used: [...need] };
+}
+
+function buildNaklady({ given, x }) {
+  const d = derive(given, x);
+  const X = d.known.get(ck(x)).value;
+  const givenAt = new Map(given.map(([c, q, v]) => [`${c}${q}`, v]));
+  const cell = (c, q) => (c === x[0] && q === x[1] ? 'X' : givenAt.has(`${c}${q}`) ? cz(givenAt.get(`${c}${q}`)) : '');
+  const rows = ROWS.map((q) => [String(q), ...COLS.map((c) => cell(c, q))].join(' & '));
+  const step = new Map(d.chain.map((k, i) => [k, i + 2])); // číslo kroku, ve kterém se hodnota počítá
+  const origin = (c) => {
+    const e = d.known.get(ck(c));
+    return e.given ? `tabulka: ${e.cell[0]}, řádek Q = ${e.cell[1]}` : `krok ${step.get(ck(c))}: ${textLabel(c)}`;
+  };
+  const names = [...new Set([...given.map(([c]) => c), x[0], ...d.chain.map((k) => d.known.get(k).cell[0])])];
+  const DESC = { FC: 'stálé náklady (platí se vždy)', VC: 'proměnlivé náklady (rostou s počtem kusů)', TC: 'celkové náklady', MC: 'o kolik zdraží výroba dalším kusem', AC: 'celkový náklad na jeden kus', AFC: 'stálý náklad na jeden kus', AVC: 'proměnlivý náklad na jeden kus' };
+  const steps = [
+    KROK('Co máš v zadání a co hledáme', `Hledáme X, tedy ${DESC[x[0]]}${x[0] === 'FC' ? '' : ` při Q = ${x[1]}`}. V tabulce jsou jen tři čísla a z každého něco dopočítáš. Postupuj od toho, co znáš, k tomu, co hledáš.`,
+      [...given.map(([c, q, v]) => line(`${texLabel([c, q])}=${cz(v)}`)), line('X=\\,?')],
+      given.map(([c, q, v]) => [cz(v), `tabulka: ${c}, řádek Q = ${q}`]),
+      names.map((c) => [c, DESC[c]])),
+    ...d.chain.map((k) => {
+      const e = d.known.get(k);
+      const r = e.rule;
+      const vals = r.ins.map((i) => d.known.get(ck(i)).value);
+      const [a, b] = vals;
+      const body = { times: `${texLabel(r.out)}=${cz(a)}\\cdot ${cz(r.n)}`, over: `${texLabel(r.out)}=${cz(a)}:${cz(r.n)}`, plus: `${texLabel(r.out)}=${cz(a)}+${cz(b)}`, minus: `${texLabel(r.out)}=${cz(a)}-${cz(b)}`, same: `${texLabel(r.out)}=${cz(a)}` }[r.k];
+      const from = r.ins.map((i, j) => [cz(vals[j]), origin(i)]);
+      if (r.n) from.push([cz(r.n), 'počet kusů v tom řádku (sloupec Q)']);
+      const isX = k === ck(x);
+      return KROK(isX ? `X: ${textLabel(r.out)}` : `Dopočítej ${textLabel(r.out)}`, r.why, [result(`${body}${r.k === 'same' ? '' : `=${cz(e.value)}`}`)], from);
+    }),
+  ];
+  return problem('naklady-test', 'nabidka', 4, { given, x }, {
+    task: `Doplňte chybějící údaj X v tabulce nákladů (sloupec ${x[0]}, řádek Q = ${x[1]}). Ostatní buňky jsou zadané jen částečně, zbytek dopočítejte.`,
+    promptTex: `\\begin{array}{c|c|c|c|c|c|c|c} Q & FC & VC & TC & MC & AC & AFC & AVC \\\\ \\hline ${rows.join(' \\\\ ')} \\end{array}`,
+    answerSpec: { kind: 'parts', value: [{ id: 'X', label: `X (${x[0] === 'FC' ? 'FC' : `${x[0]} při Q = ${x[1]}`})`, value: X }] },
+    conclusion: `X = ${czText(X)}.`,
+    solution: steps,
   });
+}
+
+function randomTable(rng) {
+  const mc = [5 * int(rng, 8, 16), 5 * int(rng, 4, 7), 5 * int(rng, 2, 3), 5 * int(rng, 3, 9)];
+  const FC = 12 * int(rng, 3, 10);
+  let vc = 0;
+  const T = { FC };
+  ROWS.forEach((q, i) => { vc += mc[i]; T[`VC${q}`] = vc; T[`TC${q}`] = FC + vc; T[`MC${q}`] = mc[i]; T[`AC${q}`] = (FC + vc) / q; T[`AFC${q}`] = FC / q; T[`AVC${q}`] = vc / q; });
+  return T;
 }
 
 export const nakladyTest = {
   id: 'naklady-test', title: 'Z testu 4: údaj X v tabulce nákladů (4 b)', exam: { slot: 4, points: 4 },
-  generate: (rng) => buildNaklady({ q1: pick(rng, [1, 2, 4]), afc: 5 * int(rng, 2, 12), avc: 5 * int(rng, 2, 12), mc: 5 * int(rng, 2, 12) }),
+  generate: (rng) => {
+    const cells = COLS.flatMap((c) => (c === 'FC' ? [['FC', 1]] : ROWS.map((q) => [c, q])));
+    for (let attempt = 0; attempt < 3000; attempt++) {
+      const T = randomTable(rng);
+      const x = pick(rng, cells);
+      const others = shuffle(rng, cells.filter((c) => ck(c) !== ck(x)));
+      const given = others.slice(0, 3).map(([c, q]) => [c, q, T[ck([c, q])]]);
+      // zadaná čísla i všechno, co se z nich dopočítává, mají vyjít celá, jinak by úloha nešla spočítat zpaměti
+      const d = derive(given, x);
+      if (!d || d.used.length > 6 || d.chain.length < 2 || d.chain.length > 5) continue;
+      if (!given.every(([c, q]) => d.used.includes(ck([c, q])))) continue;
+      if (![...d.used, ...given.map(([c, q]) => ck([c, q]))].every((k) => Number.isInteger(d.known.get(k).value))) continue;
+      const shownX = given.map(([c, q]) => ck([c, q]));
+      if (shownX.includes(ck(x))) continue;
+      return buildNaklady({ given, x });
+    }
+    return buildNaklady({ given: [['AFC', 2, 20], ['AVC', 3, 30], ['MC', 4, 20]], x: ['TC', 4] });
+  },
   solve: buildNaklady,
 };
 

@@ -21,8 +21,28 @@ test('elasticita: poptávka Q = 2000 − 2P, 500 kusů → cena 750, výdaje 375
   assert.deepEqual(values(elasticitaTest.solve({ a: 2000, b: 2, Q: 500 })), { P: 750, TR: 375000, E: 3 });
 });
 
-test('tabulka nákladů: AFC(2) = 20, AVC(3) = 30, MC(4) = 20 → X = 150', () => {
-  assert.deepEqual(values(nakladyTest.solve({ q1: 2, afc: 20, avc: 30, mc: 20 })), { FC: 40, VC: 90, TC3: 130, X: 150 });
+const TABULKA_Z_TESTU = { given: [['AFC', 2, 20], ['AVC', 3, 30], ['MC', 4, 20]], x: ['TC', 4] };
+
+test('tabulka nákladů: AFC(2) = 20, AVC(3) = 30, MC(4) = 20 → X = TC(4) = 150', () => {
+  const p = nakladyTest.solve(TABULKA_Z_TESTU);
+  assert.deepEqual(values(p), { X: 150 });
+  assert.match(p.solution.map((s) => s.title).join(' | '), /FC/);
+});
+
+test('tabulka nákladů: X může být v kterémkoli sloupci a řádku a vždy jde dopočítat ze tří zadaných čísel', () => {
+  const columns = new Set(); const rows = new Set();
+  for (let seed = 1; seed <= 300; seed++) {
+    const p = nakladyTest.generate(makeRng(seed));
+    const { given, x } = p.data;
+    columns.add(x[0]); rows.add(x[1]);
+    assert.equal(given.length, 3, `seed ${seed}`);
+    assert.ok(!given.some(([c, q]) => c === x[0] && (c === 'FC' || q === x[1])), `seed ${seed}: X je i mezi zadanými`);
+    assert.ok(Number.isInteger(values(p).X) && values(p).X > 0, `seed ${seed}: X = ${values(p).X}`);
+    assert.ok(given.every(([, , v]) => Number.isInteger(v) && v > 0), `seed ${seed}`);
+    assert.match(p.promptTex, /X/);
+  }
+  assert.ok(columns.size >= 5, `X bylo jen ve sloupcích ${[...columns]}`);
+  assert.equal(rows.size, 4);
 });
 
 test('rozhodnutí firmy: LAC 80, AFC 35, AVC 55, ceny 95, 85, 45', () => {
