@@ -15,6 +15,12 @@ export function stepCounterText(i, n) {
   return `Krok ${i + 1} z ${n}`;
 }
 
+// Výsledek na tabuli je řádek zvýrazněný třídou bt-vysledek (viz result() v js/topics/lib.js).
+const RESULT = /^\\htmlClass\{bt-vysledek\}\{([\s\S]*)\}$/;
+const resultsOf = (step) => (step?.textFirst ? step.board || [] : [])
+  .map((l) => RESULT.exec(l.tex)?.[1]).filter(Boolean)
+  .map((tex) => [tex, step.title || '', true]);
+
 export function mountStepper(el, steps, opts = {}) {
   const doc = el.ownerDocument;
   const list = Array.isArray(steps) ? steps : [];
@@ -36,6 +42,7 @@ export function mountStepper(el, steps, opts = {}) {
   const visual = h(doc, 'div', { class: 'stepper-visual', 'data-role': 'visual' });
   const legend = h(doc, 'div', { class: 'step-legend', 'data-role': 'legend' });
   const from = h(doc, 'div', { class: 'step-legend step-from', 'data-role': 'from' });
+  const done = h(doc, 'div', { class: 'step-legend step-done', 'data-role': 'done' });
   const body = h(doc, 'div', { class: 'stepper-body' }, [captionCount, title, text]);
   const prev = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', 'data-role': 'prev' }, 'Předchozí');
   const next = h(doc, 'button', { type: 'button', class: 'btn btn-primary', 'data-role': 'next' }, 'Další krok');
@@ -43,6 +50,7 @@ export function mountStepper(el, steps, opts = {}) {
     h(doc, 'header', { class: 'stepper-head' }, [counter, progress]),
     visual,
     body,
+    done,
     from,
     legend,
     h(doc, 'nav', { class: 'stepper-nav', 'aria-label': 'Krokování' }, [prev, next]),
@@ -78,7 +86,10 @@ export function mountStepper(el, steps, opts = {}) {
     renderText(text, step.text || '');
 
     // U malých kroků stojí vysvětlení nad výpočtem, jinak pod ním.
-    if (step.textFirst) root.insertBefore(body, visual); else root.insertBefore(body, from);
+    if (step.textFirst) root.insertBefore(body, visual); else root.insertBefore(body, done);
+
+    // Malé kroky mají na tabuli jen svůj výpočet, dřívější výsledky proto zůstávají vypsané pod ní.
+    table(done, 'Co už máme spočítáno', list.slice(0, index).flatMap(resultsOf));
 
     // „Odkud jsou čísla“: ke každému číslu na tabuli, kde se vzalo (step.from = [[číslo v TeXu, původ]]).
     table(from, 'Odkud jsou čísla', (step.from || []).map(([tex, meaning]) => [tex, meaning, true]));

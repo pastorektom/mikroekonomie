@@ -619,3 +619,7 @@ body[data-auth="login"] .shell { display: block; }
 .test-pick strong { flex: 1 1 100%; font-family: var(--font-head); font-size: var(--step-1); letter-spacing: -0.02em; line-height: 1.2; }
 .test-points { flex: 1 1 100%; font-weight: 650; font-size: var(--step--1); color: var(--ink-soft); }
 .test-pick .btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+
+/* „Co už máme spočítáno“: výpočet a pod ním z kterého kroku je, ať se dlouhý vzorec nemačká */
+.step-done dl { display: flex; flex-direction: column; gap: 2px; }
+.step-done dd { margin: 0 0 10px; color: var(--ink-soft); font-size: 0.85em; }
