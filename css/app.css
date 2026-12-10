@@ -650,3 +650,6 @@ body[data-route="topic"] .main:has(.postup) { max-width: 82rem; }
 .postup .stepper > * { flex: none; }
 .postup .stepper > .stepper-nav { margin-top: auto; }
 @media (min-width: 900px) { .postup .stepper { min-height: 100dvh; } }
+
+/* Se zajetým panelem plave vlevo nahoře tlačítko „» Nabídka“; zadání se pod něj nesmí schovat. */
+body[data-sidebar="hidden"] .postup-aside { top: 66px; max-height: calc(100dvh - 74px); }
