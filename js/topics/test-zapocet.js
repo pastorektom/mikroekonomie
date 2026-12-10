@@ -485,7 +485,7 @@ function buildStrop({ form, A, B, C, D, strop, minimum }) {
 
 // Vládní cena nesmí ležet těsně u rovnováhy, jinak se v grafu body a čísla slijí.
 // (rozsahy os se zaokrouhlují nahoru, proto je v mezích rezerva)
-const readable = (priceShare, qtyShare) => priceShare >= 0.13 && qtyShare >= 0.22;
+const readable = (priceShare, qtyShare, lineShare) => priceShare >= 0.13 && qtyShare >= 0.22 && lineShare >= 0.27; // čára nesmí ležet ani u vodorovné osy
 
 export const stropTest = {
   id: 'strop-test', title: 'Z testu 7: strop a minimální cena (6 b)', exam: { slot: 7, points: 6 },
@@ -502,7 +502,7 @@ export const stropTest = {
         const cena = floor ? P + gap : P - gap;
         const nabidka = C + D * cena;
         const poptavka = A - B * cena;
-        if (cena <= 0 || poptavka <= 0 || nabidka <= 0 || !readable(gap / (A / B), (B + D) * gap / A)) continue;
+        if (cena <= 0 || poptavka <= 0 || nabidka <= 0 || !readable(gap / (A / B), (B + D) * gap / A, cena / (A / B))) continue;
         return buildStrop({ form: 'Q', A, B, C, D, ...(floor ? { minimum: cena } : { strop: cena }) });
       }
       return buildStrop({ form: 'Q', A: 150, B: 3, C: 10, D: 1, strop: 25 });
@@ -518,7 +518,7 @@ export const stropTest = {
       const gap = lcm * int(rng, 1, 30);
       const cena = floor ? P + gap : P - gap;
       // obě množství při vládní ceně musí zůstat kladná
-      if (cena <= C || cena >= A || !readable(gap / A, (gap / B + gap / D) / (A / B))) continue;
+      if (cena <= C || cena >= A || !readable(gap / A, (gap / B + gap / D) / (A / B), cena / A)) continue;
       return buildStrop({ A, B, C, D, ...(floor ? { minimum: cena } : { strop: cena }) });
     }
     return buildStrop({ A: 600, B: 6, C: 100, D: 4, strop: 220 });

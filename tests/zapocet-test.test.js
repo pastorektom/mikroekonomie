@@ -206,6 +206,7 @@ test('graf úlohy 7: vylosovaná vládní cena je dost daleko od rovnováhy, aby
     const cena = p.data.minimum ?? p.data.strop;
     const price = Math.abs(cena - v.P) / g.range[1];
     const qty = v.rozdil / g.domain[1];
+    assert.ok(cena / g.range[1] >= 0.2, `seed ${seed}: cena ${cena} leží u vodorovné osy`);
     assert.ok(price >= 0.1 && qty >= 0.18, `seed ${seed}: cena ${price.toFixed(2)}, množství ${qty.toFixed(2)}, ${JSON.stringify(p.data)}`);
   }
 });
