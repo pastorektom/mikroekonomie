@@ -206,7 +206,7 @@ function viewHome(main) {
     testPick('nabidka', 'naklady-test', '4. Údaj X v tabulce nákladů', '4 body'),
     testPick('dokonala-konkurence', 'rozhodnuti-test', '5. Vyrábět, nebo skončit', '5 bodů'),
     testPick('spotrebitel', 'uzitek-test', '6. Mezní užitek', '6 bodů'),
-    testPick('trh', 'strop-test', '7. Cenový strop', '6 bodů'),
+    testPick('trh', 'strop-test', '7. Strop a minimální cena', '6 bodů'),
     testPick('nedokonala-konkurence', 'monopol-test', '8. Monopol', '14 bodů'),
     testPick('nedokonala-konkurence', 'dominantni-test', '8. Nebo oligopol s dominantní firmou', '14 bodů'),
   ]));

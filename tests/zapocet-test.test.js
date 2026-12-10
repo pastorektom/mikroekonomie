@@ -78,7 +78,7 @@ test('vygenerované úlohy mají rozumná čísla (celá a kladná, strop pod ro
       }
     }
     const s = stropTest.generate(makeRng(seed));
-    assert.ok(s.data.strop < values(s).P);
+    assert.ok(s.data.minimum ? s.data.minimum > values(s).P : s.data.strop < values(s).P);
     const r = rozhodnutiTest.generate(makeRng(seed));
     assert.equal(values(r).k0, 'zisk');
     assert.notEqual(values(r).k2, 'zisk');
@@ -143,4 +143,41 @@ test('druhý test, úloha 5: dlouhodobé náklady mohou být i vyšší než kr�
     assert.ok(prices.some((x) => x >= lac) && prices.some((x) => x < lac), `seed ${seed}: LAC ${lac}, ceny ${prices}`);
   }
   assert.deepEqual([...sides].sort(), [false, true]);
+});
+
+// úloha 7: zadání v testu začíná „Q =“; cvičebnice 15 a 16
+const graphOf = (p) => p.answerSpec.reference.data;
+
+test('strop ve tvaru Q =: test (150 − 3P, 10 + P, strop 30) a cvičebnice 15', () => {
+  const p = stropTest.solve({ form: 'Q', A: 150, B: 3, C: 10, D: 1, strop: 30 });
+  assert.deepEqual(values(p), { Q: 45, P: 35, QD: 60, QS: 40, rozdil: 20 });
+  assert.match(p.task, /\$Q=150-3P\$.*\$Q=10\+P\$/);
+  assert.match(graphOf(p).spans[0].label, /převis poptávky/);
+  assert.deepEqual([graphOf(p).spans[0].from, graphOf(p).spans[0].to], [40, 60]);
+  assert.deepEqual(values(stropTest.solve({ form: 'Q', A: 1020, B: 6, C: 180, D: 4, strop: 50 })), { Q: 516, P: 84, QD: 720, QS: 380, rozdil: 340 });
+});
+
+test('minimální cena (cvičebnice 16): převis nabídky a náklady vlády na výkup', () => {
+  const p = stropTest.solve({ A: 400, B: 1, C: 100, D: 0.5, minimum: 250 });
+  assert.deepEqual(values(p), { Q: 200, P: 200, QD: 150, QS: 300, rozdil: 150, naklady: 37500 });
+  assert.match(p.task, /minimální/);
+  assert.match(graphOf(p).spans[0].label, /převis nabídky/);
+  assert.deepEqual([graphOf(p).spans[0].from, graphOf(p).spans[0].to], [150, 300]);
+  assert.doesNotMatch(p.task + p.solution.map((s) => s.text).join(), /[^\d,]1[QP]/);
+});
+
+test('úloha 7 losuje strop i minimální cenu, hlavně ve tvaru Q =, s celými čísly a bez čísel odnikud', () => {
+  const seen = {};
+  for (let seed = 1; seed <= 400; seed++) {
+    const p = stropTest.generate(makeRng(seed));
+    const kind = p.data.minimum ? 'minimum' : 'strop';
+    const key = `${p.data.form === 'Q' ? 'Q' : 'P'}-${kind}`;
+    seen[key] = (seen[key] || 0) + 1;
+    const v = values(p);
+    assert.ok(Object.values(v).every((x) => Number.isInteger(x) && x > 0), `seed ${seed}: ${JSON.stringify(p.data)} ${JSON.stringify(v)}`);
+    assert.ok(kind === 'minimum' ? p.data.minimum > v.P : p.data.strop < v.P, `seed ${seed}`);
+    checkOrigins(p, `strop-test seed ${seed}`);
+  }
+  assert.equal(Object.keys(seen).length, 4, JSON.stringify(seen));
+  assert.ok(seen['Q-strop'] + seen['Q-minimum'] > seen['P-strop'] + seen['P-minimum'], JSON.stringify(seen));
 });

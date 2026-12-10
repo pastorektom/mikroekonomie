@@ -365,65 +365,141 @@ export const uzitekTest = {
   solve: buildUzitek,
 };
 
-// ---------- 7) cenový strop ----------
-function buildStrop({ A, B, C, D, strop }) {
-  const Q = (A - C) / (B + D);
-  const P = A - B * Q;
-  const QD = (A - strop) / B;
-  const QS = (strop - C) / D;
-  const rozdil = QD - QS;
-  const base = inverseMarketViz({ A, B, C, D }, {
-    curves: [{ expr: `${strop}`, label: 'strop', color: 'accent' }],
-    points: [{ x: Q, y: P, label: 'E', guides: true }, { x: QS, y: strop, guides: true }, { x: QD, y: strop, guides: true }],
-    alt: 'Cenový strop pod rovnovážnou cenou a vzniklý nedostatek',
+// ---------- 7) cenový strop a minimální cena ----------
+// Vzorce bývají v testu „Q = …“ (poptávka Q = A − B·P, nabídka Q = C + D·P), ve cvičebnici i „P = …“
+// (P = A − B·Q, P = C + D·Q). Strop je pod rovnovážnou cenou (převis poptávky), minimální cena nad ní
+// (převis nabídky, který stát vykoupí).
+function buildStrop({ form, A, B, C, D, strop, minimum }) {
+  const isQ = form === 'Q';
+  const floor = minimum !== undefined;
+  const cena = floor ? minimum : strop;
+  const k = (v) => (v === 1 ? '' : cz(v)); // číslo před písmenem: jedničku nepíšeme
+  const kt = (v) => (v === 1 ? '' : czText(v));
+  // rovnováha: Q-tvar dává nejdřív cenu, P-tvar nejdřív množství
+  const first = round2((A - C) / (B + D));
+  const second = round2(A - B * first);
+  const Q = isQ ? second : first;
+  const P = isQ ? first : second;
+  const QD = round2(isQ ? A - B * cena : (A - cena) / B);
+  const QS = round2(isQ ? C + D * cena : (cena - C) / D);
+  const rozdil = Math.abs(QD - QS);
+  const naklady = rozdil * cena;
+
+  const v = isQ ? 'P' : 'Q'; // písmeno na pravé straně vzorců
+  const left = isQ ? 'Q' : 'P';
+  const demandTex = `${left}=${cz(A)}-${k(B)}${v}`;
+  const supplyTex = `${left}=${cz(C)}+${k(D)}${v}`;
+  const priceTex = floor ? 'P_{min}' : 'P_{max}';
+  const zasah = floor ? 'minimální cena' : 'strop';
+  const previs = floor ? 'převis nabídky (přebytek)' : 'převis poptávky (nedostatek)';
+
+  // graf má cenu na svislé ose, proto se Q-tvar pro kreslení otočí
+  const m = isQ ? { A: A / B, B: 1 / B, C: -C / D, D: 1 / D } : { A, B, C, D };
+  const base = inverseMarketViz(m, {
+    curves: [{ expr: `${cena}`, label: floor ? 'min. P' : 'strop', color: 'accent' }],
+    points: [{ x: Q, y: P, label: 'E', guides: true }, { x: QS, y: cena, guides: true }, { x: QD, y: cena, guides: true }],
+    alt: `${floor ? 'Minimální cena nad rovnovážnou cenou' : 'Cenový strop pod rovnovážnou cenou'} a ${previs}`,
   });
-  const graph = { ...base, data: { ...base.data, spans: [{ from: QS, to: QD, label: 'nedostatek' }], xTicks: ticks(QS, Q, QD, A / B), yTicks: ticks(A, P, strop, C) } };
-  return problem('strop-test', 'trh', 6, { A, B, C, D, strop }, {
-    task: `Poptávka po statku X je $P=${cz(A)}-${cz(B)}Q$ a nabídka $P=${cz(C)}+${cz(D)}Q$. Vláda stanovila maximální cenu ${czText(strop)} Kč. a) Spočtěte rovnovážné množství a cenu. b) K čemu opatření povede? c) Řešte i graficky na tabuli.`,
-    answerSpec: { kind: 'parts', reference: graph, value: [
-      { id: 'Q', label: 'a) Rovnovážné množství', value: Q },
-      { id: 'P', label: 'a) Rovnovážná cena', value: P },
-      { id: 'QD', label: 'b) Poptávané množství při stropu', value: QD },
-      { id: 'QS', label: 'b) Nabízené množství při stropu', value: QS },
-      { id: 'rozdil', label: 'b) Velikost nedostatku (kusů)', value: rozdil },
-    ] },
-    conclusion: `Rovnováha Q = ${czText(Q)}, P = ${czText(P)}. Se stropem chtějí koupit ${czText(QD)}, vyrobí se ${czText(QS)}, chybí ${czText(rozdil)} kusů.`,
-    solution: [
-      KROK('Co máš v zadání a co hledáme', 'Máš poptávku, nabídku a nejvyšší povolenou cenu. Hledáme, kde by se trh ustálil sám a co udělá zákaz prodávat dráž.',
-        [line(`P=${cz(A)}-${cz(B)}Q`), line(`P=${cz(C)}+${cz(D)}Q`), line(`P_{max}=${cz(strop)}`)],
-        [[cz(A), 'zadání: poptávka'], [cz(B), 'zadání: poptávka'], [cz(C), 'zadání: nabídka'], [cz(D), 'zadání: nabídka'], [cz(strop), 'zadání: nejvyšší povolená cena']],
-        [['Q', 'počet kusů'], ['P', 'cena']]),
-      KROK('a) Rovnovážné množství', 'Rovnováha je tam, kde obě rovnice dávají stejnou cenu, takže pravé strany polož rovné. Pak: od čísla u poptávky odečti číslo u nabídky, sečti obě čísla u Q a první výsledek vyděl druhým.',
-        [line(`${cz(A)}-${cz(B)}Q=${cz(C)}+${cz(D)}Q`), line(`${cz(A)}-${cz(C)}=${cz(A - C)}`), line(`${cz(B)}+${cz(D)}=${cz(B + D)}`), result(`Q=${cz(A - C)}:${cz(B + D)}=${cz(Q)}`)],
-        [[cz(A), 'zadání'], [cz(C), 'zadání'], [cz(B), 'zadání'], [cz(D), 'zadání']]),
-      KROK('a) Rovnovážná cena', 'Množství dosaď do poptávky.',
-        [result(`P=${cz(A)}-${cz(B)}\\cdot ${cz(Q)}=${cz(P)}`)],
-        [[cz(A), 'zadání'], [cz(B), 'zadání'], [cz(Q), 'krok 2']]),
-      KROK('b) Kolik chtějí lidé koupit za cenu se stropem', `Strop ${czText(strop)} je pod rovnovážnou cenou ${czText(P)}, takže platí. Dosaď ho do poptávky místo P.`,
-        [line(`${cz(strop)}=${cz(A)}-${cz(B)}Q`), line(`${cz(B)}Q=${cz(A)}-${cz(strop)}`), result(`Q_D=${cz(A - strop)}:${cz(B)}=${cz(QD)}`)],
-        [[cz(strop), 'zadání: strop'], [cz(A), 'zadání'], [cz(B), 'zadání'], [cz(A - strop), `${czText(A)} minus ${czText(strop)}`]]),
-      KROK('b) Kolik jim výrobci nabídnou', 'Strop dosaď i do nabídky.',
-        [line(`${cz(strop)}=${cz(C)}+${cz(D)}Q`), line(`${cz(D)}Q=${cz(strop)}-${cz(C)}`), result(`Q_S=${cz(strop - C)}:${cz(D)}=${cz(QS)}`)],
-        [[cz(strop), 'zadání: strop'], [cz(C), 'zadání'], [cz(D), 'zadání'], [cz(strop - C), `${czText(strop)} minus ${czText(C)}`]]),
-      KROK('b) Co z toho vznikne', 'Lidé chtějí víc, než se vyrobí: vznikne nedostatek. Odečti obě množství.',
-        [result(`${cz(QD)}-${cz(QS)}=${cz(rozdil)}`)],
-        [[cz(QD), 'krok 4'], [cz(QS), 'krok 5']]),
-      STEP('c) Graf', `Poptávka vede z ${czText(A)} na svislé ose (to je cena při nulovém množství) do ${czText(round2(A / B))} na vodorovné (cena nula: ${czText(A)} : ${czText(B)}, tedy první číslo děleno číslem u Q). Nabídka začíná v ${czText(C)} na svislé ose a stoupá. Rovnováha E je (${czText(Q)}; ${czText(P)}). Strop je vodorovná čára na ${czText(strop)}, nedostatek je úsek mezi ${czText(QS)} a ${czText(QD)}.`, null, graph),
-    ],
+  const maxQ = round2(m.A / m.B);
+  const graph = { ...base, data: { ...base.data,
+    spans: [{ from: Math.min(QD, QS), to: Math.max(QD, QS), label: floor ? 'převis nabídky' : 'převis poptávky' }],
+    xTicks: ticks(QD, Q, QS, maxQ), yTicks: ticks(round2(m.A), P, cena) } };
+
+  const value = [
+    { id: 'Q', label: 'a) Rovnovážné množství', value: Q },
+    { id: 'P', label: 'a) Rovnovážná cena', value: P },
+    { id: 'QD', label: `b) Poptávané množství při ceně ${czText(cena)}`, value: QD },
+    { id: 'QS', label: `b) Nabízené množství při ceně ${czText(cena)}`, value: QS },
+    { id: 'rozdil', label: `b) Velikost převisu ${floor ? 'nabídky' : 'poptávky'} (kusů)`, value: rozdil },
+    ...(floor ? [{ id: 'naklady', label: 'b) Náklady vlády na výkup přebytku (Kč)', value: naklady }] : []),
+  ];
+
+  const fromTasks = [[cz(A), 'zadání: poptávka'], ...(B === 1 ? [] : [[cz(B), 'zadání: poptávka']]), [cz(C), 'zadání: nabídka'], ...(D === 1 ? [] : [[cz(D), 'zadání: nabídka']])];
+  const oneNote = B === 1 || D === 1 ? ` Před samotným ${v} se jednička nepíše, ale počítá se s ní.` : '';
+  const sumLine = `${cz(B)}+${cz(D)}=${cz(B + D)}`;
+  const sumFrom = [[cz(B), B === 1 ? `zadání: u ${v} v poptávce nic není, to je 1` : 'zadání'], [cz(D), D === 1 ? `zadání: u ${v} v nabídce nic není, to je 1` : 'zadání']];
+  const equal = KROK(isQ ? 'a) Rovnovážná cena' : 'a) Rovnovážné množství',
+    `Rovnováha je tam, kde obě rovnice dávají stejné ${left}, takže pravé strany polož rovné. Pak: od čísla u poptávky odečti číslo u nabídky, sečti obě čísla u ${v} a první výsledek vyděl druhým.${oneNote}`,
+    [line(`${cz(A)}-${k(B)}${v}=${cz(C)}+${k(D)}${v}`), line(`${cz(A)}-${cz(C)}=${cz(A - C)}`), line(sumLine), result(`${v}=${cz(A - C)}:${cz(B + D)}=${cz(first)}`)],
+    [[cz(A), 'zadání'], [cz(C), 'zadání'], ...sumFrom]);
+  const other = KROK(isQ ? 'a) Rovnovážné množství' : 'a) Rovnovážná cena', `${isQ ? 'Cenu' : 'Množství'} dosaď do poptávky.`,
+    [result(`${left}=${cz(A)}-${B === 1 ? '' : `${cz(B)}\\cdot `}${cz(first)}=${cz(second)}`)],
+    [[cz(A), 'zadání'], ...(B === 1 ? [] : [[cz(B), 'zadání']]), [cz(first), 'krok 2']]);
+
+  // dosazení vládní ceny do jedné z rovnic
+  const insert = (supply) => {
+    const a = supply ? C : A;
+    const b = supply ? D : B;
+    const out = supply ? QS : QD;
+    const name = supply ? 'Q_S' : 'Q_D';
+    const sign = supply ? '+' : '-';
+    const bFrom = b === 1 ? [] : [[cz(b), 'zadání']];
+    if (isQ) {
+      return [[result(`${name}=${cz(a)}${sign}${b === 1 ? '' : `${cz(b)}\\cdot `}${cz(cena)}=${cz(out)}`)],
+        [[cz(cena), `zadání: ${zasah}`], [cz(a), 'zadání'], ...bFrom]];
+    }
+    const diff = supply ? cena - a : a - cena;
+    const diffTex = supply ? `${cz(cena)}-${cz(a)}` : `${cz(a)}-${cz(cena)}`;
+    return [[line(`${cz(cena)}=${cz(a)}${sign}${k(b)}Q`), line(`${k(b)}Q=${diffTex}`), result(`${name}=${cz(diff)}:${cz(b)}=${cz(out)}`)],
+      [[cz(cena), `zadání: ${zasah}`], [cz(a), 'zadání'], [cz(b), b === 1 ? 'u Q nic není, to je 1' : 'zadání'], [cz(diff), supply ? `${czText(cena)} minus ${czText(a)}` : `${czText(a)} minus ${czText(cena)}`]]];
+  };
+  const intro = `${floor ? 'Minimální cena' : 'Strop'} ${czText(cena)} je ${floor ? 'nad rovnovážnou cenou' : 'pod rovnovážnou cenou'} ${czText(P)}, takže platí.`;
+
+  const demandNote = isQ
+    ? `Poptávka vede z ${czText(round2(m.A))} na svislé ose (cena, při které nikdo nekoupí: ${czText(A)} : ${czText(B)}) do ${czText(A)} na vodorovné (to je množství při nulové ceně). Nabídka začíná na vodorovné ose v ${czText(C)} (množství při nulové ceně) a stoupá.`
+    : `Poptávka vede z ${czText(A)} na svislé ose (to je cena při nulovém množství) do ${czText(maxQ)} na vodorovné (cena nula: ${czText(A)} : ${czText(B)}, tedy první číslo děleno číslem u Q). Nabídka začíná v ${czText(C)} na svislé ose a stoupá.`;
+
+  const steps = [
+    KROK('Co máš v zadání a co hledáme', `Máš poptávku, nabídku a ${floor ? 'nejnižší' : 'nejvyšší'} povolenou cenu. Hledáme, kde by se trh ustálil sám a co udělá zákaz prodávat ${floor ? 'levněji' : 'dráž'}. Tady vzorce začínají „${left} =“.`,
+      [line(demandTex), line(supplyTex), line(`${priceTex}=${cz(cena)}`)],
+      [...fromTasks, [cz(cena), `zadání: ${floor ? 'nejnižší' : 'nejvyšší'} povolená cena`]],
+      [['Q', 'počet kusů'], ['P', 'cena']]),
+    equal,
+    other,
+    KROK('b) Kolik chtějí lidé koupit za vládní cenu', `${intro} Dosaď ji do poptávky místo P.`, ...insert(false)),
+    KROK('b) Kolik jim výrobci nabídnou', 'Stejnou cenu dosaď i do nabídky.', ...insert(true)),
+    KROK(floor ? 'b) Převis nabídky' : 'b) Převis poptávky',
+      floor ? 'Vyrobí se víc, než lidé koupí: vznikne převis nabídky, tedy přebytek. Odečti menší množství od většího.' : 'Lidé chtějí víc, než se vyrobí: vznikne převis poptávky, tedy nedostatek. Odečti menší množství od většího.',
+      [result(`${cz(Math.max(QD, QS))}-${cz(Math.min(QD, QS))}=${cz(rozdil)}`)],
+      [[cz(QD), 'krok 4: poptávka'], [cz(QS), 'krok 5: nabídka']]),
+    ...(floor ? [KROK('b) Kolik to bude stát vládu', 'Vláda vykoupí celý přebytek a za každý kus zaplatí minimální cenu.',
+      [result(`${cz(rozdil)}\\cdot ${cz(cena)}=${cz(naklady)}`)],
+      [[cz(rozdil), 'krok 6: přebytek'], [cz(cena), 'zadání: minimální cena']])] : []),
+    STEP('c) Graf', `${demandNote} Rovnováha E je v množství ${czText(Q)} a ceně ${czText(P)}. ${floor ? 'Minimální cena' : 'Strop'} je vodorovná čára na ${czText(cena)}, ${floor ? 'nad' : 'pod'} bodem E. Kde čára protne D, je ${czText(QD)}, kde protne S, je ${czText(QS)}. Úsek mezi nimi je ${previs} ${czText(rozdil)} kusů, ten v testu vyznač a popiš.`, null, graph),
+  ];
+
+  const task = `Poptávka po statku X je $${demandTex}$ a nabídka $${supplyTex}$. Vláda stanovila ${floor ? 'minimální' : 'maximální'} cenu ${czText(cena)} Kč${floor ? ' a vykupuje celý vzniklý přebytek' : ''}. a) Spočtěte rovnovážné množství a cenu. b) K čemu opatření povede${floor ? ' a kolik bude vládu stát' : ''}? c) Znázorněte graficky na tabuli včetně ${floor ? 'převisu nabídky' : 'převisu poptávky'}.`;
+  return problem('strop-test', 'trh', 6, { form: isQ ? 'Q' : 'P', A, B, C, D, ...(floor ? { minimum } : { strop }) }, {
+    task,
+    answerSpec: { kind: 'parts', reference: graph, value },
+    conclusion: `Rovnováha Q = ${czText(Q)}, P = ${czText(P)}. Při ceně ${czText(cena)} chtějí koupit ${czText(QD)}, nabízí se ${czText(QS)}, ${previs} ${czText(rozdil)} kusů${floor ? `, vládu to stojí ${czText(naklady)} Kč` : ''}.`,
+    solution: steps,
   });
 }
 
 export const stropTest = {
-  id: 'strop-test', title: 'Z testu 7: cenový strop (6 b)', exam: { slot: 7, points: 6 },
+  id: 'strop-test', title: 'Z testu 7: strop a minimální cena (6 b)', exam: { slot: 7, points: 6 },
   generate: (rng) => {
+    const floor = rng() < 0.3;
+    if (rng() < 0.75) { // tvar „Q =“ jako v testu
+      const [B, D] = pick(rng, [[3, 1], [6, 4], [4, 2], [5, 5], [2, 3], [3, 2]]);
+      const P = 5 * int(rng, 6, 18);
+      const C = 10 * int(rng, 1, 18);
+      const Q = C + D * P;
+      const step = 5 * int(rng, 1, 4);
+      // převis nesmí poptávku srazit do nuly
+      const cena = floor ? P + Math.min(step, 5 * Math.floor((Q - 1) / (5 * B))) : P - step;
+      return buildStrop({ form: 'Q', A: Q + B * P, B, C, D, ...(floor ? { minimum: cena } : { strop: cena }) });
+    }
     const [B, D] = pick(rng, [[6, 4], [4, 2], [5, 5], [2, 3], [3, 2], [4, 4]]);
-    let lcm = B; // nejmenší společný násobek, ať obě množství při stropu vyjdou celá
+    let lcm = B; // nejmenší společný násobek, ať obě množství při vládní ceně vyjdou celá
     while (lcm % D) lcm += B;
     const Q = 10 * int(rng, 3, 8);
     const C = 50 * int(rng, 1, 4);
     const P = C + D * Q;
-    const k = int(rng, 1, Math.max(1, Math.min(5, Math.floor((D * Q - 1) / lcm))));
-    return buildStrop({ A: P + B * Q, B, C, D, strop: P - lcm * k });
+    const room = floor ? B * Q - 1 : D * Q - 1;
+    const n = int(rng, 1, Math.max(1, Math.min(5, Math.floor(room / lcm))));
+    return buildStrop({ A: P + B * Q, B, C, D, ...(floor ? { minimum: P + lcm * n } : { strop: P - lcm * n }) });
   },
   solve: buildStrop,
 };
