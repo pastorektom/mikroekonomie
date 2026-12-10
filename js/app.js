@@ -209,6 +209,7 @@ function viewHome(main) {
     testPick('trh', 'strop-test', '7. Strop a minimální cena', '6 bodů'),
     testPick('nedokonala-konkurence', 'monopol-test', '8. Monopol', '14 bodů'),
     testPick('nedokonala-konkurence', 'dominantni-test', '8. Nebo oligopol s dominantní firmou', '14 bodů'),
+    testPick('nabidka', 'vstupy-test', 'Navíc: dva vstupy a minimalizace nákladů', 'může být v testu'),
   ]));
 
   main.appendChild(h(doc, 'h2', { class: 'section-title', text: 'Témata' }));

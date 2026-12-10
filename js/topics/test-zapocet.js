@@ -526,6 +526,75 @@ export const stropTest = {
   solve: buildStrop,
 };
 
+// ---------- navíc: dva vstupy a minimalizace nákladů (z přednášky před zápočtem) ----------
+const ANO_NE = [{ id: 'ano', text: 'Ano, je splněno' }, { id: 'ne', text: 'Ne, není splněno' }];
+const POSTUPY = [
+  { id: 'vic-l', text: 'Používat víc práce a méně kapitálu' },
+  { id: 'vic-k', text: 'Používat víc kapitálu a méně práce' },
+  { id: 'nic', text: 'Nic neměnit, kombinace je nejlevnější' },
+];
+
+function buildVstupy({ Q, l, k }) {
+  const TC = l.qty * l.price + k.qty * k.price;
+  const rl = round2(l.mpp / l.price);
+  const rk = round2(k.mpp / k.price);
+  const rule = rl === rk ? 'ano' : 'ne';
+  const postup = rl === rk ? 'nic' : rl > rk ? 'vic-l' : 'vic-k';
+  const rec = POSTUPY.find((x) => x.id === postup).text.toLowerCase();
+  const why = postup === 'nic'
+    ? 'Obě koruny přinesou stejně, takže přesouváním peněz se nic neušetří.'
+    : `Jedna koruna dá u ${postup === 'vic-l' ? 'práce' : 'kapitálu'} ${czText(Math.max(rl, rk))} výrobku, u ${postup === 'vic-l' ? 'kapitálu' : 'práce'} jen ${czText(Math.min(rl, rk))}. Peníze proto přesouvej k tomu, co dává víc, dokud se oba podíly nevyrovnají.`;
+  return problem('vstupy-test', 'nabidka', 5, { Q, l, k }, {
+    task: `Firma vyrábí ${czText(Q)} kusů pomocí práce (L) a kapitálu (K), údaje jsou v tabulce. a) Určete celkové výdaje na faktory (TC). b) Je splněno pravidlo minimalizace nákladů? c) O kolik se zvýší celkový fyzický produkt, když přidáme 1 jednotku kapitálu? d) Co firmě doporučíte, aby náklady minimalizovala?`,
+    promptTex: `\\begin{array}{l|c|c} \\text{Vstup} & \\text{Práce (L)} & \\text{Kapitál (K)} \\\\ \\hline \\text{Použité množství} & ${cz(l.qty)} & ${cz(k.qty)} \\\\ \\text{Cena 1 jednotky (Kč)} & ${cz(l.price)} & ${cz(k.price)} \\\\ \\text{MPP vstupu} & ${cz(l.mpp)} & ${cz(k.mpp)} \\end{array}`,
+    answerSpec: { kind: 'parts', value: [
+      { id: 'TC', label: 'a) Celkové výdaje TC (Kč)', value: TC },
+      { id: 'pravidlo', label: 'b) Pravidlo minimalizace nákladů', value: rule, options: ANO_NE },
+      { id: 'TPP', label: 'c) O kolik kusů vzroste produkt', value: k.mpp },
+      { id: 'postup', label: 'd) Doporučení', value: postup, options: POSTUPY },
+    ] },
+    conclusion: `TC = ${czText(TC)} Kč, pravidlo ${rule === 'ano' ? 'splněno je' : 'splněno není'}, produkt vzroste o ${czText(k.mpp)}, doporučení: ${rec}.`,
+    solution: [
+      KROK('Co máš v zadání a co hledáme', 'V tabulce je pro práci i kapitál, kolik jich firma používá, kolik jeden stojí a kolik kusů přidá poslední z nich. Hledáme výdaje a jestli by to šlo levněji.',
+        [line(`L=${cz(l.qty)},\\ P_L=${cz(l.price)},\\ MPP_L=${cz(l.mpp)}`), line(`K=${cz(k.qty)},\\ P_K=${cz(k.price)},\\ MPP_K=${cz(k.mpp)}`)],
+        [[cz(l.qty), 'tabulka: množství práce'], [cz(l.price), 'tabulka: cena práce'], [cz(l.mpp), 'tabulka: MPP práce'], [cz(k.qty), 'tabulka: množství kapitálu'], [cz(k.price), 'tabulka: cena kapitálu'], [cz(k.mpp), 'tabulka: MPP kapitálu']],
+        [['P', 'cena jedné jednotky vstupu'], ['MPP', 'o kolik kusů se vyrobí víc, když přidáš jednu jednotku vstupu']]),
+      KROK('a) Celkové výdaje', 'U každého vstupu množství krát cena, pak sečti.',
+        [line(`${cz(l.qty)}\\cdot ${cz(l.price)}=${cz(l.qty * l.price)}`), line(`${cz(k.qty)}\\cdot ${cz(k.price)}=${cz(k.qty * k.price)}`), result(`TC=${cz(l.qty * l.price)}+${cz(k.qty * k.price)}=${cz(TC)}`)],
+        [[cz(l.qty), 'tabulka'], [cz(l.price), 'tabulka'], [cz(k.qty), 'tabulka'], [cz(k.price), 'tabulka']]),
+      KROK('b) Pravidlo minimalizace nákladů', `Spočítej, kolik kusů přinese jedna koruna: MPP děleno cenou, zvlášť pro práci a zvlášť pro kapitál. Pravidlo platí, jen když vyjdou stejně. Tady ${rule === 'ano' ? 'vyšly stejně, takže splněno je' : 'vyšly různě, takže splněno není'}.`,
+        [result(`MPP_L:P_L=${cz(l.mpp)}:${cz(l.price)}=${cz(rl)}`), result(`MPP_K:P_K=${cz(k.mpp)}:${cz(k.price)}=${cz(rk)}`)],
+        [[cz(l.mpp), 'tabulka'], [cz(l.price), 'tabulka'], [cz(k.mpp), 'tabulka'], [cz(k.price), 'tabulka']]),
+      KROK('c) Jedna jednotka kapitálu navíc', 'Nic se nepočítá: MPP kapitálu přesně říká, o kolik se vyrobí víc s jednou jednotkou navíc.',
+        [result(`\\Delta TPP=MPP_K=${cz(k.mpp)}`)],
+        [[cz(k.mpp), 'tabulka: MPP kapitálu']]),
+      KROK('d) Doporučení', `${why} Do testu napiš: ${rec}.`,
+        [result(`${cz(rl)}${rl > rk ? '>' : rl < rk ? '<' : '='}${cz(rk)}`)],
+        [[cz(rl), 'krok 3: práce'], [cz(rk), 'krok 3: kapitál']]),
+    ],
+  });
+}
+
+export const vstupyTest = {
+  id: 'vstupy-test', title: 'Z přednášky: dva vstupy a minimalizace nákladů',
+  generate: (rng) => {
+    const kind = pick(rng, ['vic-l', 'vic-k', 'nic']);
+    for (let i = 0; i < 200; i++) {
+      const pl = pick(rng, [5, 10, 20, 25, 50]);
+      const pk = pick(rng, [5, 10, 20, 25, 50]);
+      const mk = int(rng, 2, 20);
+      const ml = kind === 'nic' ? (mk * pl) / pk : int(rng, 2, 20);
+      if (!Number.isInteger(ml) || ml < 1 || pl === pk && kind === 'nic') continue;
+      if (kind === 'vic-l' && !(ml * pk > mk * pl)) continue;
+      if (kind === 'vic-k' && !(ml * pk < mk * pl)) continue;
+      if (![ml / pl, mk / pk].every((x) => Math.abs(x * 100 - Math.round(x * 100)) < 1e-9)) continue;
+      return buildVstupy({ Q: 50 * int(rng, 1, 10), l: { qty: 5 * int(rng, 1, 8), price: pl, mpp: ml }, k: { qty: 5 * int(rng, 1, 8), price: pk, mpp: mk } });
+    }
+    return buildVstupy({ Q: 100, l: { qty: 20, price: 10, mpp: 8 }, k: { qty: 15, price: 20, mpp: 5 } });
+  },
+  solve: buildVstupy,
+};
+
 // ---------- 8) monopol ----------
 function buildMonopol({ A, B, c, F }) {
   const Q = (A - c) / (2 * B);

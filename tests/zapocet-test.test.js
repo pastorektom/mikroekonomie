@@ -10,7 +10,7 @@ import { check, checkParts } from '../js/checker.js';
 import { createAnswerInput } from '../js/ui/inputs.js';
 import { formatAnswer } from '../js/ui/practice.js';
 import {
-  posunTest, elasticitaTest, nakladyTest, rozhodnutiTest, uzitekTest, stropTest, monopolTest,
+  posunTest, elasticitaTest, nakladyTest, rozhodnutiTest, uzitekTest, stropTest, monopolTest, vstupyTest,
 } from '../js/topics/test-zapocet.js';
 import { checkOrigins } from './helpers/puvod.js';
 
@@ -208,4 +208,29 @@ test('graf úlohy 7: vylosovaná vládní cena je dost daleko od rovnováhy, aby
     const qty = v.rozdil / g.domain[1];
     assert.ok(price >= 0.1 && qty >= 0.18, `seed ${seed}: cena ${price.toFixed(2)}, množství ${qty.toFixed(2)}, ${JSON.stringify(p.data)}`);
   }
+});
+
+// příklad z přednášky 10. 12.: dva vstupy a minimalizace nákladů
+const VSTUPY = { Q: 100, l: { qty: 20, price: 10, mpp: 8 }, k: { qty: 15, price: 20, mpp: 5 } };
+
+test('dva vstupy: L 20×10 (MPP 8), K 15×20 (MPP 5) → TC 500, pravidlo neplatí, +5 ks, víc práce a méně kapitálu', () => {
+  const p = vstupyTest.solve(VSTUPY);
+  assert.deepEqual(values(p), { TC: 500, pravidlo: 'ne', TPP: 5, postup: 'vic-l' });
+  assert.match(p.solution.map((s) => (s.board || []).map((l) => l.tex).join()).join(), /0\{,\}8.*0\{,\}25/);
+});
+
+test('dva vstupy: losuje všechny tři doporučení, čísla vycházejí a v postupu není nic odnikud', () => {
+  const seen = new Set();
+  for (let seed = 1; seed <= 300; seed++) {
+    const p = vstupyTest.generate(makeRng(seed));
+    const { l, k } = p.data;
+    const v = values(p);
+    assert.equal(v.TC, l.qty * l.price + k.qty * k.price, `seed ${seed}`);
+    assert.equal(v.TPP, k.mpp);
+    assert.equal(v.pravidlo, l.mpp * k.price === k.mpp * l.price ? 'ano' : 'ne', `seed ${seed}`);
+    for (const x of [l.mpp / l.price, k.mpp / k.price]) assert.ok(Math.abs(x * 100 - Math.round(x * 100)) < 1e-9, `seed ${seed}: ${x}`);
+    seen.add(v.postup);
+    checkOrigins(p, `vstupy seed ${seed}`);
+  }
+  assert.deepEqual([...seen].sort(), ['nic', 'vic-k', 'vic-l']);
 });
