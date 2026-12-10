@@ -623,3 +623,24 @@ body[data-auth="login"] .shell { display: block; }
 /* „Co už máme spočítáno“: výpočet a pod ním z kterého kroku je, ať se dlouhý vzorec nemačká */
 .step-done dl { display: flex; flex-direction: column; gap: 2px; }
 .step-done dd { margin: 0 0 10px; color: var(--ink-soft); font-size: 0.85em; }
+
+/* Postup krok za krokem: tlačítka jsou pořád na obrazovce; na širokém okně vedle kroků stojí zadání. */
+body[data-route="topic"] .main:has(.postup) { max-width: 82rem; }
+.postup { container-type: inline-size; }
+.postup-grid { display: flex; flex-direction: column; gap: 14px; }
+.postup-aside, .postup-main { display: contents; }
+.postup .prompt { order: 1; margin: 0; min-width: 0; }
+.postup-steps { order: 2; min-width: 0; }
+.postup-done { order: 3; }
+.postup-main .actions { order: 4; }
+.postup-done .step-done { margin-top: 0; }
+.postup .stepper-nav { position: sticky; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); z-index: 3; margin-top: 8px; padding: 10px 0; background: var(--surface); }
+@media (min-width: 900px) { .postup .stepper-nav { bottom: 0; } }
+@container (min-width: 760px) {
+  .postup-grid { display: grid; grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); align-items: start; gap: 18px; }
+  .postup-aside { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 8px; max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain; }
+  .postup-aside > * { flex: none; }
+  .postup-aside .katex { font-size: 1em; }
+  .postup-aside .formula { font-size: 0.82em; padding-left: 8px; padding-right: 8px; }
+  .postup-main { display: block; min-width: 0; }
+}

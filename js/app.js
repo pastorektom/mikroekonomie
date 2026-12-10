@@ -296,7 +296,8 @@ function viewPostup(body, topic, query = {}) {
   let fixedSeed = !fixedMode && Number.isInteger(query.seed) ? query.seed : null; // příklad z procvičování (jen poprvé)
   const picker = h(doc, 'div', { class: 'type-picker', role: 'group', 'aria-label': 'Typ příkladu' });
   const prompt = h(doc, 'div', { class: 'prompt' });
-  const stepperEl = h(doc, 'div');
+  const stepperEl = h(doc, 'div', { class: 'postup-steps' });
+  const doneSlot = h(doc, 'div', { class: 'postup-done' });
   const again = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', text: 'Jiný příklad' });
 
   function mark() {
@@ -332,7 +333,7 @@ function viewPostup(body, topic, query = {}) {
       prompt.appendChild(f);
     }
     activeStepper?.destroy();
-    activeStepper = mountStepper(stepperEl, problem.solution, { renderStepVisual: stepVisual, disposeStepVisual });
+    activeStepper = mountStepper(stepperEl, problem.solution, { renderStepVisual: stepVisual, disposeStepVisual, doneTarget: doneSlot });
     mark();
   }
   for (const t of types) {
@@ -345,8 +346,17 @@ function viewPostup(body, topic, query = {}) {
     if (fixedMode && fixed.length) fixedIndex = (fixedIndex + 1) % fixed.length;
     show();
   });
-  body.append(...[types.length > 1 ? picker : null, prompt, stepperEl, h(doc, 'div', { class: 'actions' }, again)].filter(Boolean));
+  // Na širokém okně stojí zadání a spočítané výsledky vlevo a kroky vpravo (css/app.css, .postup).
+  const grid = h(doc, 'div', { class: 'postup-grid' }, [
+    h(doc, 'div', { class: 'postup-aside' }, [prompt, doneSlot]),
+    h(doc, 'div', { class: 'postup-main' }, [stepperEl, h(doc, 'div', { class: 'actions' }, again)]),
+  ]);
+  const postup = h(doc, 'div', { class: 'postup' }, grid);
+  body.append(...[types.length > 1 ? picker : null, postup].filter(Boolean));
   show();
+  // Přišel-li člověk na konkrétní příklad, sjeď rovnou na zadání a kroky (nad nimi je dlouhá nabídka typů).
+  // Až po vykreslení stránky, jinak ji přepis na začátek zase vrátí nahoru.
+  if (query.type) setTimeout(() => { if (postup.isConnected) postup.scrollIntoView?.({ block: 'start' }); }, 120);
   // Pevné příklady ze cvičebnice (jen když nějaké jsou) přibudou jako další volba.
   loadFixedProblems(topic.id).then((list) => {
     if (!body.isConnected) return;
@@ -356,7 +366,7 @@ function viewPostup(body, topic, query = {}) {
       type: 'button', class: 'chip', 'data-type': FIXED_TYPE, text: FIXED_TITLE,
       onclick: () => { fixedMode = true; fixedIndex = 0; show(); },
     }));
-    if (!picker.isConnected) body.insertBefore(picker, prompt);
+    if (!picker.isConnected) body.insertBefore(picker, body.querySelector('.postup'));
     if (fixedMode) show(); else mark();
   });
 }

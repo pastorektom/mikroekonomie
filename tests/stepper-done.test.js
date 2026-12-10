@@ -34,3 +34,15 @@ test('pod tabulí jsou výsledky z předchozích kroků s názvem kroku, bez mez
   assert.deepEqual([...box().querySelectorAll('dd')].map((d) => d.textContent), ['Cena', 'Poptávka']);
   assert.doesNotMatch(box().innerHTML, /bt-vysledek/);
 });
+
+test('panel se spočítanými výsledky jde umístit vedle (k zadání) a po zrušení krokovače zmizí', () => {
+  const doc = new JSDOM('<!doctype html><div id="x"></div><div id="vedle"></div>').window.document;
+  const side = doc.getElementById('vedle');
+  const el = doc.getElementById('x');
+  const api = mountStepper(el, STEPS, { doneTarget: side });
+  api.go(2);
+  assert.equal(el.querySelector('[data-role="done"]'), null);
+  assert.match(side.textContent, /Co už máme spočítáno/);
+  api.destroy();
+  assert.equal(side.textContent, '');
+});

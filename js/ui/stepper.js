@@ -50,12 +50,13 @@ export function mountStepper(el, steps, opts = {}) {
     h(doc, 'header', { class: 'stepper-head' }, [counter, progress]),
     visual,
     body,
-    done,
+    ...(opts.doneTarget ? [] : [done]),
     from,
     legend,
     h(doc, 'nav', { class: 'stepper-nav', 'aria-label': 'Krokování' }, [prev, next]),
   ]);
   el.appendChild(root);
+  if (opts.doneTarget) { opts.doneTarget.textContent = ''; opts.doneTarget.appendChild(done); }
 
   let index = -1;
 
@@ -86,7 +87,7 @@ export function mountStepper(el, steps, opts = {}) {
     renderText(text, step.text || '');
 
     // U malých kroků stojí vysvětlení nad výpočtem, jinak pod ním.
-    if (step.textFirst) root.insertBefore(body, visual); else root.insertBefore(body, done);
+    if (step.textFirst) root.insertBefore(body, visual); else root.insertBefore(body, from);
 
     // Malé kroky mají na tabuli jen svůj výpočet, dřívější výsledky proto zůstávají vypsané pod ní.
     table(done, 'Co už máme spočítáno', list.slice(0, index).flatMap(resultsOf));
@@ -117,8 +118,13 @@ export function mountStepper(el, steps, opts = {}) {
     if (typeof opts.onChange === 'function') opts.onChange(index);
   }
 
-  prev.addEventListener('click', () => show(index - 1));
-  next.addEventListener('click', () => show(index + 1));
+  // Po kliknutí na tlačítko ukaž nový krok od začátku, když jeho začátek odjel nad obrazovku.
+  const step = (d) => {
+    show(index + d);
+    if (root.getBoundingClientRect().top < 0) root.scrollIntoView?.({ block: 'start' });
+  };
+  prev.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
   root.addEventListener('keydown', (e) => {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.key === 'ArrowRight') { show(index + 1); e.preventDefault(); }
@@ -138,6 +144,7 @@ export function mountStepper(el, steps, opts = {}) {
         try { opts.disposeStepVisual(visual); } catch { /* ignorováno */ }
       }
       el.textContent = '';
+      done.remove();
     },
   };
 }
