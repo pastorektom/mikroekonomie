@@ -80,7 +80,8 @@ test('vygenerované úlohy mají rozumná čísla (celá a kladná, strop pod ro
     const s = stropTest.generate(makeRng(seed));
     assert.ok(s.data.strop < values(s).P);
     const r = rozhodnutiTest.generate(makeRng(seed));
-    assert.deepEqual([values(r).k0, values(r).k1, values(r).k2], ['zisk', 'ztrata', 'konec']);
+    assert.equal(values(r).k0, 'zisk');
+    assert.notEqual(values(r).k2, 'zisk');
   }
 });
 
@@ -117,4 +118,29 @@ test('část s výběrem z nabídky: pole je seznam, vyhodnotí se a správná o
   assert.deepEqual(checkParts(p.answerSpec, ['ztrata', '', '', '', '', '']), [false, false, false, false, false, false]);
   assert.match(formatAnswer(p).text, /95[\s\S]*se ziskem/);
   assert.doesNotMatch(formatAnswer(p).text, /NaN/);
+});
+
+// druhý skutečný test A (hlavička 12. 12. 2026)
+test('druhý test, úloha 1: vyšší mzdy, noví výrobci a levnější komplement', () => {
+  const p = posunTest.solve({ events: ['mzdy', 'producenti', 'komplement-dolu'] });
+  assert.deepEqual(values(p), { a: 's-vlevo', b: 's-vpravo', c: 'd-vpravo' });
+});
+
+test('druhý test, úloha 4: AFC(2) = 4, AVC(2) = 16, AVC(3) = 14 → MC(3) = 10 přímo z rozdílu VC', () => {
+  const p = nakladyTest.solve({ given: [['AFC', 2, 4], ['AVC', 2, 16], ['AVC', 3, 14]], x: ['MC', 3] });
+  assert.deepEqual(values(p), { X: 10 });
+  assert.equal(p.solution.length, 4, p.solution.map((s) => s.title).join(' | '));
+});
+
+test('druhý test, úloha 5: dlouhodobé náklady mohou být i vyšší než krátkodobé', () => {
+  const p = rozhodnutiTest.solve({ lac: 62, afc: 21, avc: 28, prices: [33, 51, 65] });
+  assert.deepEqual(values(p), { k0: 'ztrata', d0: 'konec', k1: 'zisk', d1: 'konec', k2: 'zisk', d2: 'zisk' });
+  const sides = new Set();
+  for (let seed = 1; seed <= 100; seed++) {
+    const { lac, afc, avc, prices } = rozhodnutiTest.generate(makeRng(seed)).data;
+    sides.add(lac > afc + avc);
+    assert.equal(new Set(prices).size, 3, `seed ${seed}: ${prices}`);
+    assert.ok(prices.some((x) => x >= lac) && prices.some((x) => x < lac), `seed ${seed}: LAC ${lac}, ceny ${prices}`);
+  }
+  assert.deepEqual([...sides].sort(), [false, true]);
 });

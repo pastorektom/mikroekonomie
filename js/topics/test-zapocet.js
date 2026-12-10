@@ -25,6 +25,9 @@ const EVENTS = {
   'substitut-dolu': ['zlevnil statek Y, který lidé berou jako náhradu statku X (substitut)', 'd-vlevo', 'Lidé raději koupí levnější náhradu, statek X chtějí méně.'],
   'substitut-nahoru': ['zdražil statek Y, který lidé berou jako náhradu statku X (substitut)', 'd-vpravo', 'Náhrada je drahá, lidé se vrací ke statku X.'],
   'komplement-nahoru': ['zdražil statek Z, který se používá spolu se statkem X (komplement)', 'd-vlevo', 'Dvojice dohromady je dražší, lidé chtějí méně obojího.'],
+  mzdy: ['výrazně vzrostly mzdy lidí, kteří statek X vyrábějí', 's-vlevo', 'Vyrábět je dražší, takže výrobci nabídnou méně.'],
+  producenti: ['na trh vstoupili noví významní výrobci statku X', 's-vpravo', 'Prodávajících je víc, takže se nabízí víc.'],
+  'komplement-dolu': ['zlevnil statek Z, který se používá spolu se statkem X (komplement)', 'd-vpravo', 'Dvojice dohromady je levnější, lidé chtějí víc obojího.'],
   duchod: ['lidem vzrostly příjmy a statek X je normální statek', 'd-vpravo', 'Lidé mají víc peněz, chtějí kupovat víc.'],
 };
 
@@ -144,6 +147,10 @@ for (const q of ROWS) {
   R(['TC', q], [['FC', 1], ['VC', q]], 'plus', 'Celkové náklady jsou stálé plus proměnlivé.');
   R(['VC', q], [['TC', q], ['FC', 1]], 'minus', 'Od celkových nákladů odečti stálé, zbyde proměnlivá část.');
   R(['FC', 1], [['TC', q], ['VC', q]], 'minus', 'Od celkových nákladů odečti proměnlivé, zbydou stálé (ve všech řádcích stejné).');
+  if (q > 1) {
+    R(['MC', q], [['VC', q], ['VC', q - 1]], 'minus', 'Stálé náklady se nemění, takže o kolik vzrostly proměnlivé náklady, o tolik vzrostly i celkové. To je mezní náklad.');
+    R(['VC', q], [['VC', q - 1], ['MC', q]], 'plus', 'Další kus zdražil výrobu přesně o MC, takže ho přičti k proměnlivým nákladům o řádek výš.');
+  }
   if (q === 1) {
     R(['MC', 1], [['VC', 1]], 'same', 'U prvního kusu je mezní náklad celý proměnlivý náklad, protože stálé se platí i bez výroby.');
     R(['VC', 1], [['MC', 1]], 'same', 'U prvního kusu se mezní náklad rovná proměnlivým nákladům, protože stálé se platí i bez výroby.');
@@ -293,10 +300,14 @@ export const rozhodnutiTest = {
   generate: (rng) => {
     const avc = 5 * int(rng, 6, 16);
     const afc = 5 * int(rng, 4, 10);
-    const lac = avc + afc - 5 * int(rng, 1, 3);
-    const hi = avc + afc + 5 * int(rng, 1, 4);
-    const mid = Math.max(avc, avc + afc - 5);
-    const lo = avc - 5 * int(rng, 1, 4);
+    const ac = avc + afc;
+    // dlouhodobý náklad bývá v testu pod i nad krátkodobým
+    const above = rng() < 0.5;
+    const lac = above ? ac + 5 * int(rng, 1, 3) : ac - 5 * int(rng, 1, 3);
+    const hi = Math.max(lac, ac) + 5 * int(rng, 1, 4);
+    const mid = above ? ac : ac - 5;
+    // nad krátkodobým nákladem bývá nejnižší cena i jen ztrátová (jako ve druhém testu)
+    const lo = above && rng() < 0.5 ? ac - 5 * int(rng, 1, 3) : avc - 5 * int(rng, 1, 4);
     return buildRozhodnuti({ lac, afc, avc, prices: [hi, mid, lo] });
   },
   solve: buildRozhodnuti,
