@@ -100,3 +100,15 @@ test('popisky křivek, které končí na stejném místě, se nepřekrývají (r
   assert.equal(new Set(ys).size, 3);
   for (let i = 1; i < ys.length; i++) assert.ok(Math.abs(ys[i] - ys[i - 1]) >= 12 || Math.abs(ys[i] - ys[0]) >= 12);
 });
+
+test('econ: svorka se zadanou výškou y leží na té ceně, ne u vodorovné osy', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { draw } = await import('../js/viz/econ.js');
+  const doc = new JSDOM('<svg xmlns="http://www.w3.org/2000/svg"></svg>').window.document;
+  const svg = doc.querySelector('svg');
+  draw(svg, { domain: [0, 100], range: [0, 100], curves: [{ expr: '100 - x' }], spans: [{ from: 20, to: 60, y: 90, below: true, label: 'převis' }, { from: 20, to: 60 }] });
+  const [onPrice, onAxis] = [...svg.querySelectorAll('.viz-span')].map((e) => Number(e.getAttribute('d').split(' ')[2]));
+  const label = [...svg.querySelectorAll('text')].find((t) => t.textContent === 'převis');
+  assert.ok(onPrice < onAxis - 100, `${onPrice} vs ${onAxis}`);
+  assert.ok(Number(label.getAttribute('y')) > onPrice, 'popisek je pod svorkou');
+});

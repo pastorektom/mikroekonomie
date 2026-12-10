@@ -9,7 +9,8 @@
 //   points?: [{ x, y, label?, guides?, color? }],           – např. rovnováha E; guides = čárkované čáry k osám
 //   areas?: [{ between: [exprA, exprB], from, to, label?, color? }],   – plocha mezi dvěma křivkami
 //   arrows?: [{ from: [x, y], to: [x, y], label? }],        – posun křivky
-//   spans?: [{ from, to, label? }],                         – svorka nad vodorovnou osou (např. konkurenční lem)
+//   spans?: [{ from, to, label?, y?, below? }],             – svorka nad vodorovnou osou (např. konkurenční lem),
+//     se zadaným y na té výšce (např. převis na cenové čáře), below = otočená dolů s popiskem pod čárou
 //   xTicks?, yTicks?: [{ v, label }],                       – vlastní hodnoty na ose místo pravidelných značek
 //   alt?: string
 // }
@@ -181,8 +182,10 @@ function render(svg, data, v) {
   for (const sp of Array.isArray(data.spans) ? data.spans : []) {
     if (!sp || !isNum(sp.from) || !isNum(sp.to) || sp.from === sp.to) continue;
     const [a, b] = [sx(sp.from), sx(sp.to)];
-    el(doc, svg, 'path', { class: 'viz-span', fill: 'none', d: `M ${a} ${oy - 3} L ${a} ${oy - 10} L ${b} ${oy - 10} L ${b} ${oy - 3}` });
-    if (typeof sp.label === 'string' && sp.label) el(doc, svg, 'text', { class: 'viz-label viz-label-accent', x: px((a + b) / 2), y: oy - 15, 'text-anchor': 'middle' }, sp.label);
+    const base = isNum(sp.y) ? sy(sp.y) : oy;
+    const dir = sp.below ? 1 : -1;
+    el(doc, svg, 'path', { class: 'viz-span', fill: 'none', d: `M ${a} ${px(base + 3 * dir)} L ${a} ${px(base + 10 * dir)} L ${b} ${px(base + 10 * dir)} L ${b} ${px(base + 3 * dir)}` });
+    if (typeof sp.label === 'string' && sp.label) el(doc, svg, 'text', { class: 'viz-label viz-label-accent', x: px((a + b) / 2), y: px(base + (sp.below ? 24 : -15)), 'text-anchor': 'middle' }, sp.label);
   }
 
   // šipky posunu

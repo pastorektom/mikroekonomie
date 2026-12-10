@@ -396,14 +396,20 @@ function buildStrop({ form, A, B, C, D, strop, minimum }) {
   // graf má cenu na svislé ose, proto se Q-tvar pro kreslení otočí
   const m = isQ ? { A: A / B, B: 1 / B, C: -C / D, D: 1 / D } : { A, B, C, D };
   const base = inverseMarketViz(m, {
-    curves: [{ expr: `${cena}`, label: floor ? 'min. P' : 'strop', color: 'accent' }],
+    curves: [{ expr: `${cena}`, // popisek čáry stojí na jejím konci; když tam sahá bod, vynechá se
+    label: Math.max(QD, QS) > 0.75 * (m.A / m.B) ? '' : floor ? 'min. P' : 'strop', color: 'accent' }],
     points: [{ x: Q, y: P, label: 'E', guides: true }, { x: QS, y: cena, guides: true }, { x: QD, y: cena, guides: true }],
     alt: `${floor ? 'Minimální cena nad rovnovážnou cenou' : 'Cenový strop pod rovnovážnou cenou'} a ${previs}`,
   });
   const maxQ = round2(m.A / m.B);
+  // jako na tabuli: vyšrafovaný trojúhelník mezi cenovou čárou a bodem E, převis popsaný přímo na čáře
+  const lines = { D: `${m.A} - ${m.B}*x`, S: `${m.C} + ${m.D}*x` };
+  const [left_, right_] = floor ? [lines.D, lines.S] : [lines.S, lines.D];
+  const od = Math.min(QD, QS); const po = Math.max(QD, QS);
   const graph = { ...base, data: { ...base.data,
-    spans: [{ from: Math.min(QD, QS), to: Math.max(QD, QS), label: floor ? 'převis nabídky' : 'převis poptávky' }],
-    xTicks: ticks(QD, Q, QS, maxQ), yTicks: ticks(round2(m.A), P, cena) } };
+    areas: [{ between: [`${cena}`, left_], from: od, to: Q, color: 'warn' }, { between: [`${cena}`, right_], from: Q, to: po, color: 'warn' }],
+    spans: [{ from: od, to: po, y: cena, below: !floor, label: floor ? 'převis nabídky' : 'převis poptávky' }, { from: od, to: po }],
+    xTicks: ticks(...[QD, Q, QS, maxQ].filter(Number.isInteger)), yTicks: ticks(...[round2(m.A), P, cena].filter(Number.isInteger)) } };
 
   const value = [
     { id: 'Q', label: 'a) Rovnovážné množství', value: Q },
@@ -477,29 +483,45 @@ function buildStrop({ form, A, B, C, D, strop, minimum }) {
   });
 }
 
+// Vládní cena nesmí ležet těsně u rovnováhy, jinak se v grafu body a čísla slijí.
+// (rozsahy os se zaokrouhlují nahoru, proto je v mezích rezerva)
+const readable = (priceShare, qtyShare) => priceShare >= 0.13 && qtyShare >= 0.22;
+
 export const stropTest = {
   id: 'strop-test', title: 'Z testu 7: strop a minimální cena (6 b)', exam: { slot: 7, points: 6 },
   generate: (rng) => {
     const floor = rng() < 0.3;
     if (rng() < 0.75) { // tvar „Q =“ jako v testu
       const [B, D] = pick(rng, [[3, 1], [6, 4], [4, 2], [5, 5], [2, 3], [3, 2]]);
-      const P = 5 * int(rng, 6, 18);
-      const C = 10 * int(rng, 1, 18);
-      const Q = C + D * P;
-      const step = 5 * int(rng, 1, 4);
-      // převis nesmí poptávku srazit do nuly
-      const cena = floor ? P + Math.min(step, 5 * Math.floor((Q - 1) / (5 * B))) : P - step;
-      return buildStrop({ form: 'Q', A: Q + B * P, B, C, D, ...(floor ? { minimum: cena } : { strop: cena }) });
+      for (let i = 0; i < 100; i++) {
+        const P = 5 * int(rng, 6, 18);
+        const C = 10 * int(rng, 1, 12);
+        const Q = C + D * P;
+        const A = Q + B * P;
+        const gap = 5 * int(rng, 2, 12);
+        const cena = floor ? P + gap : P - gap;
+        const nabidka = C + D * cena;
+        const poptavka = A - B * cena;
+        if (cena <= 0 || poptavka <= 0 || nabidka <= 0 || !readable(gap / (A / B), (B + D) * gap / A)) continue;
+        return buildStrop({ form: 'Q', A, B, C, D, ...(floor ? { minimum: cena } : { strop: cena }) });
+      }
+      return buildStrop({ form: 'Q', A: 150, B: 3, C: 10, D: 1, strop: 25 });
     }
     const [B, D] = pick(rng, [[6, 4], [4, 2], [5, 5], [2, 3], [3, 2], [4, 4]]);
     let lcm = B; // nejmenší společný násobek, ať obě množství při vládní ceně vyjdou celá
     while (lcm % D) lcm += B;
-    const Q = 10 * int(rng, 3, 8);
-    const C = 50 * int(rng, 1, 4);
-    const P = C + D * Q;
-    const room = floor ? B * Q - 1 : D * Q - 1;
-    const n = int(rng, 1, Math.max(1, Math.min(5, Math.floor(room / lcm))));
-    return buildStrop({ A: P + B * Q, B, C, D, ...(floor ? { minimum: P + lcm * n } : { strop: P - lcm * n }) });
+    for (let i = 0; i < 100; i++) {
+      const Q = 10 * int(rng, 3, 8);
+      const C = 50 * int(rng, 1, 4);
+      const P = C + D * Q;
+      const A = P + B * Q;
+      const gap = lcm * int(rng, 1, 30);
+      const cena = floor ? P + gap : P - gap;
+      // obě množství při vládní ceně musí zůstat kladná
+      if (cena <= C || cena >= A || !readable(gap / A, (gap / B + gap / D) / (A / B))) continue;
+      return buildStrop({ A, B, C, D, ...(floor ? { minimum: cena } : { strop: cena }) });
+    }
+    return buildStrop({ A: 600, B: 6, C: 100, D: 4, strop: 220 });
   },
   solve: buildStrop,
 };

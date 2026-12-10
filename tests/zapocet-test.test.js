@@ -181,3 +181,31 @@ test('úloha 7 losuje strop i minimální cenu, hlavně ve tvaru Q =, s celými 
   assert.equal(Object.keys(seen).length, 4, JSON.stringify(seen));
   assert.ok(seen['Q-strop'] + seen['Q-minimum'] > seen['P-strop'] + seen['P-minimum'], JSON.stringify(seen));
 });
+
+test('graf úlohy 7: vyšrafovaný trojúhelník a svorka s popiskem přímo na cenové čáře, jako u vyučujícího', () => {
+  const cases = [
+    [{ form: 'Q', A: 150, B: 3, C: 10, D: 1, strop: 30 }, [[40, 45], [45, 60]], 30, true],
+    [{ A: 400, B: 1, C: 100, D: 0.5, minimum: 250 }, [[150, 200], [200, 300]], 250, false],
+  ];
+  for (const [data, areas, cena, below] of cases) {
+    const g = graphOf(stropTest.solve(data));
+    assert.deepEqual(g.areas.map((a) => [a.from, a.to]), areas);
+    assert.ok(g.areas.every((a) => a.between.includes(String(cena))));
+    assert.equal(g.spans[0].y, cena);
+    assert.equal(g.spans[0].below, below);
+    assert.equal(g.spans[1].y, undefined);
+    assert.equal(g.spans[1].label, undefined);
+  }
+});
+
+test('graf úlohy 7: vylosovaná vládní cena je dost daleko od rovnováhy, aby se čáry neslily', () => {
+  for (let seed = 1; seed <= 400; seed++) {
+    const p = stropTest.generate(makeRng(seed));
+    const g = graphOf(p);
+    const v = values(p);
+    const cena = p.data.minimum ?? p.data.strop;
+    const price = Math.abs(cena - v.P) / g.range[1];
+    const qty = v.rozdil / g.domain[1];
+    assert.ok(price >= 0.1 && qty >= 0.18, `seed ${seed}: cena ${price.toFixed(2)}, množství ${qty.toFixed(2)}, ${JSON.stringify(p.data)}`);
+  }
+});
