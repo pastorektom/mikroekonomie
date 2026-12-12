@@ -653,3 +653,12 @@ body[data-route="topic"] .main:has(.postup) { max-width: 82rem; }
 
 /* Se zajetým panelem plave vlevo nahoře tlačítko „» Nabídka“; zadání se pod něj nesmí schovat. */
 body[data-sidebar="hidden"] .postup-aside { top: 66px; max-height: calc(100dvh - 74px); }
+
+/* Přehled testu po částech: která část vyšla a která ne */
+.part-review { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.part-review li { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; padding: 8px 12px; border-radius: var(--radius-frame); background: var(--surface-2); }
+.part-review li strong { flex: 1 1 100%; }
+.part-review .part-ok strong { color: var(--good); }
+.part-review .part-bad strong { color: var(--bad); }
+.part-mine { color: var(--ink-soft); }
+.part-right { font-weight: 700; }

@@ -24,6 +24,21 @@ function num(v) {
   return String(Number(n.toPrecision(10))).replace('.', '{,}');
 }
 
+// Správná hodnota jedné části úlohy po částech jako text (u výběru jeho znění).
+const shownPart = (p) => (p.options ? p.options.find((o) => o.id === p.value)?.text : String(Math.round(p.value * 1000) / 1000).replace('.', ','));
+
+// Přehled po částech pro výsledek testu: u každé části label, jestli vyšla, co člověk napsal a co je správně.
+export function partRows(problem, input) {
+  const spec = problem.answerSpec;
+  const marks = checkParts(spec, input);
+  return spec.value.map((p, i) => {
+    const raw = Array.isArray(input) ? input[i] : undefined;
+    const mine = typeof raw !== 'string' || raw.trim() === '' ? null
+      : p.options ? (p.options.find((o) => o.id === raw)?.text ?? raw) : raw.trim();
+    return { label: p.label, ok: marks[i], mine, correct: shownPart(p) };
+  });
+}
+
 // Správná odpověď pro „Ukaž výsledek“: { tex } nebo { text }.
 export function formatAnswer(problem) {
   if (problem.answerTex) return { tex: problem.answerTex };
@@ -40,8 +55,7 @@ export function formatAnswer(problem) {
   }
   if (kind === 'whiteboard') return { text: 'Vzorový graf je vedle tvé kresby.' };
   if (kind === 'parts') {
-    const shown = (p) => (p.options ? p.options.find((o) => o.id === p.value)?.text : String(Math.round(p.value * 1000) / 1000).replace('.', ','));
-    return { text: value.map((p) => `${p.label}: ${shown(p)}`).join('\n') };
+    return { text: value.map((p) => `${p.label}: ${shownPart(p)}`).join('\n') };
   }
   if (Array.isArray(value)) return { text: value.map((x) => (Array.isArray(x) ? `(${x.join(', ')})` : String(x))).join('; ') };
   return { text: String(value ?? '') };

@@ -185,3 +185,29 @@ test('postup v testu je boční panel se zadáním, tlačítkem Zavřít a najed
   assert.equal(panels[1].querySelector('.side-panel').textContent, '');
   assert.equal(panels[1].querySelector(HOW).getAttribute('aria-expanded'), 'false');
 });
+
+test('přehled: u úlohy po částech je vidět, která část vyšla a která ne, s tvou odpovědí i správnou', () => {
+  const parts = { id: 'p', topic: 't', type: 'p', seed: 0, part: 'zapocet', points: 6, task: 'Úloha po částech', answerSpec: { kind: 'parts', value: [
+    { id: 'a', label: 'a) Cena', value: 80 },
+    { id: 'b', label: 'b) Výdaje', value: 32000 },
+    { id: 'c', label: 'c) Rozhodnutí', value: 'zisk', options: [{ id: 'zisk', text: 'Výroba se ziskem' }, { id: 'konec', text: 'Ukončení výroby' }] },
+    { id: 'd', label: 'd) Elasticita', value: 2 },
+  ] }, solution: [] };
+  const { el, click, q } = setup({ problems: [parts] });
+  click('start');
+  const fields = el.querySelectorAll('[data-q]')[0].querySelectorAll('input, select');
+  fields[0].value = '80';
+  fields[1].value = '3200';
+  fields[2].value = 'konec';
+  click('finish');
+  const rows = [...q('[data-role="wrong"]').querySelectorAll('.part-review li')];
+  assert.equal(rows.length, 4);
+  assert.deepEqual(rows.map((r) => r.dataset.ok), ['true', 'false', 'false', 'false']);
+  assert.match(rows[1].textContent, /b\) Výdaje/);
+  assert.match(rows[1].textContent, /Tvoje odpověď: 3200/);
+  assert.match(rows[1].textContent, /Správně: 32000/);
+  assert.match(rows[2].textContent, /Tvoje odpověď: Ukončení výroby/);
+  assert.match(rows[2].textContent, /Správně: Výroba se ziskem/);
+  assert.match(rows[3].textContent, /nevyplněno/);
+  assert.doesNotMatch(rows[0].textContent, /Správně:/);
+});

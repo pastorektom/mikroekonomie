@@ -8,7 +8,7 @@ import { makeRng, randomSeed } from '../rng.js';
 import { createAnswerInput, symbolPanel, TEXT_KINDS } from './inputs.js';
 import { mountWhiteboard } from './whiteboard.js';
 import { openSidePanel } from './sidepanel.js';
-import { formatAnswer } from './practice.js';
+import { formatAnswer, partRows } from './practice.js';
 import { drawViz, disposeViz } from '../viz/index.js';
 
 export function mountExam(el, kind, opts = {}) {
@@ -31,6 +31,7 @@ export function mountExam(el, kind, opts = {}) {
   let finished = false;
   let saved = false;
   let result = null;
+  let given = [];
   let selfMarks = [];
   let clockEl = null;
   let positionEl = null;
@@ -171,6 +172,7 @@ export function mountExam(el, kind, opts = {}) {
     panel?.close();
     boards.forEach((b) => b?.destroy());
     const answers = problems.map((p, i) => (p.answerSpec.kind === 'whiteboard' ? {} : { value: inputs[i].getValue() }));
+    given = answers;
     result = scoreExam(kind, problems, answers);
     selfMarks = problems.map(() => null);
     renderReview();
@@ -216,15 +218,21 @@ export function mountExam(el, kind, opts = {}) {
     const wrong = problems.map((p, i) => [p, i]).filter(([p, i]) => p.answerSpec.kind !== 'whiteboard' && !result.perProblem[i].ok);
     if (wrong.length) {
       const list = h(doc, 'ol', { class: 'exam-wrong', 'data-role': 'wrong' });
-      for (const [p] of wrong) {
+      for (const [p, i] of wrong) {
+        const task = renderText(h(doc, 'div', { class: 'prose' }), p.task || '');
+        if (p.answerSpec.kind === 'parts') {
+          // po částech: která vyšla, která ne, co jsi napsal a co je správně
+          const rows = partRows(p, given[i]?.value).map((r) => h(doc, 'li', { 'data-ok': String(r.ok), class: r.ok ? 'part-ok' : 'part-bad' }, [
+            h(doc, 'strong', { text: `${r.ok ? '✓' : '✗'} ${r.label}` }),
+            ...(r.ok ? [] : [h(doc, 'span', { class: 'part-mine', text: `Tvoje odpověď: ${r.mine ?? 'nevyplněno'}` }), h(doc, 'span', { class: 'part-right', text: `Správně: ${r.correct}` })]),
+          ]));
+          list.appendChild(h(doc, 'li', {}, [task, h(doc, 'ul', { class: 'part-review' }, rows), solutionToggle(p)]));
+          continue;
+        }
         const a = formatAnswer(p);
         const body = h(doc, 'div', { class: 'reveal-value' });
         if (a.tex != null) renderTex(body, a.tex, {}); else body.textContent = a.text;
-        list.appendChild(h(doc, 'li', {}, [
-          renderText(h(doc, 'div', { class: 'prose' }), p.task || ''),
-          h(doc, 'p', { class: 'reveal-label', text: 'Správně:' }), body,
-          solutionToggle(p),
-        ]));
+        list.appendChild(h(doc, 'li', {}, [task, h(doc, 'p', { class: 'reveal-label', text: 'Správně:' }), body, solutionToggle(p)]));
       }
       review.append(h(doc, 'h3', { text: 'Co ti nevyšlo' }), list);
     }
