@@ -244,3 +244,10 @@ test('vyrábět, nebo skončit: žádná cena se nerovná nákladům (při rovno
     }
   }
 });
+
+test('posun: vzor k tabuli jsou tři grafy (a, b, c), každý s novým bodem E\'', () => {
+  const p = posunTest.generate(makeRng(3));
+  const ref = p.answerSpec.reference;
+  assert.ok(Array.isArray(ref) && ref.length === 3, 'tři grafy');
+  assert.ok(ref.every((v) => v.kind === 'econ'));
+});

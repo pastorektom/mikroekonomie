@@ -52,7 +52,7 @@ function buildPosun({ events }) {
   const letters = ['a', 'b', 'c'];
   return problem('posun-test', 'trh', 6, { events }, {
     task: `Jak se změní rovnováha na trhu statku X? ${list.map(([text], i) => `${letters[i]}) ${text}.`).join(' ')} U každé situace vyber správný posun a na tabuli si nakresli graf.`,
-    answerSpec: { kind: 'parts', value: list.map(([, ans], i) => ({ id: letters[i], label: `${letters[i]}) ${list[i][0]}`, value: ans, options: SHIFTS })) },
+    answerSpec: { kind: 'parts', reference: list.map(([, ans]) => shiftViz(ans)), value: list.map(([, ans], i) => ({ id: letters[i], label: `${letters[i]}) ${list[i][0]}`, value: ans, options: SHIFTS })) },
     conclusion: list.map(([, ans], i) => `${letters[i]}) ${SHIFTS.find((s) => s.id === ans).text}`).join('; '),
     solution: [
       { title: 'Co máš v zadání a co hledáme', textFirst: true, board: [line('S\ \text{= nabídka (prodejci)}'), line('D\ \text{= poptávka (kupující)}')], text: 'Žádná čísla tu nejsou. U každé situace hledáme dvě věci: která čára se pohne (S = prodejci, D = kupující) a kam. Doprava znamená „je toho víc“, doleva „je toho méně“.' },

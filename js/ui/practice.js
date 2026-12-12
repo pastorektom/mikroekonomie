@@ -7,7 +7,7 @@ import { makeRng, randomSeed } from '../rng.js';
 import { openSidePanel } from './sidepanel.js';
 import { createAnswerInput, symbolPanel, TEXT_KINDS } from './inputs.js';
 import { mountWhiteboard } from './whiteboard.js';
-import { drawViz, disposeViz } from '../viz/index.js';
+import { drawViz, drawReference, disposeViz } from '../viz/index.js';
 
 export const MESSAGES = {
   correct: 'Správně!',
@@ -306,7 +306,7 @@ export function mountPractice(el, topic, opts = {}) {
     // U úloh po částech patří k výsledku i vzorový graf.
     if (problem.answerSpec?.reference) {
       const rv = h(doc, 'div', { class: 'reveal-viz', 'data-role': 'reveal-viz' });
-      if (drawViz(rv, problem.answerSpec.reference)) revealBox.appendChild(rv);
+      if (drawReference(rv, problem.answerSpec.reference)) revealBox.appendChild(rv);
     }
     revealBox.hidden = false;
     say('hint', `${problem.conclusion ? `${problem.conclusion} ` : ''}Výsledek je ukázaný. Zkus další příklad, nebo si ukaž postup.`);
@@ -339,7 +339,7 @@ export function mountPractice(el, topic, opts = {}) {
     const ref = problem.answerSpec?.reference;
     if (ref) {
       const rv = h(doc, 'div', { class: 'reveal-viz', 'data-role': 'reveal-viz' });
-      if (drawViz(rv, ref)) revealBox.appendChild(rv);
+      if (drawReference(rv, ref)) revealBox.appendChild(rv);
     }
     revealBox.append(selfRow);
     revealBox.hidden = false;

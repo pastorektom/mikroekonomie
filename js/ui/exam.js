@@ -6,10 +6,10 @@ import { recordExam } from '../progress.js';
 import { renderTex, renderText, h } from '../render.js';
 import { makeRng, randomSeed } from '../rng.js';
 import { createAnswerInput, symbolPanel, TEXT_KINDS } from './inputs.js';
-import { mountWhiteboard } from './whiteboard.js';
+import { mountWhiteboard, drawingSvg } from './whiteboard.js';
 import { openSidePanel } from './sidepanel.js';
 import { formatAnswer, partRows } from './practice.js';
-import { drawViz, disposeViz } from '../viz/index.js';
+import { drawViz, drawReference, disposeViz } from '../viz/index.js';
 
 export function mountExam(el, kind, opts = {}) {
   const doc = el.ownerDocument;
@@ -32,6 +32,7 @@ export function mountExam(el, kind, opts = {}) {
   let saved = false;
   let result = null;
   let given = [];
+  let drawings = [];
   let selfMarks = [];
   let clockEl = null;
   let positionEl = null;
@@ -99,10 +100,13 @@ export function mountExam(el, kind, opts = {}) {
       const pv = h(doc, 'div', { class: 'prompt-viz' });
       if (drawViz(pv, p.promptViz)) panel.appendChild(pv);
     }
-    if (p.answerSpec.kind === 'whiteboard') {
+    const board = () => {
       const box = h(doc, 'div', { class: 'practice-board' });
       panel.appendChild(box);
       boards[i] = mountWhiteboard(box);
+    };
+    if (p.answerSpec.kind === 'whiteboard') {
+      board();
       inputs[i] = null;
     } else {
       const ai = createAnswerInput(doc, p.answerSpec, {});
@@ -114,6 +118,11 @@ export function mountExam(el, kind, opts = {}) {
       } else panel.appendChild(h(doc, 'div', { class: 'answer-row' }, field));
       ai.inputs.forEach((inp) => inp.addEventListener('input', markDots));
       ai.inputs.forEach((inp) => inp.addEventListener('change', markDots));
+      // úloha s grafem: pod odpovědi patří tabule, kresbu pak ukáže přehled vedle vzoru
+      if (p.answerSpec.reference) {
+        panel.appendChild(h(doc, 'p', { class: 'prompt-label', text: 'Tabule: nakresli sem graf' }));
+        board();
+      }
     }
     if (kind === 'zapocet') panel.appendChild(solutionToggle(p, () => peeked.add(i)));
     return panel;
@@ -171,6 +180,7 @@ export function mountExam(el, kind, opts = {}) {
     stop();
     panel?.close();
     boards.forEach((b) => b?.destroy());
+    drawings = problems.map((p, i) => boards[i]?.snapshot() ?? null);
     const answers = problems.map((p, i) => (p.answerSpec.kind === 'whiteboard' ? {} : { value: inputs[i].getValue() }));
     given = answers;
     result = scoreExam(kind, problems, answers);
@@ -189,6 +199,18 @@ export function mountExam(el, kind, opts = {}) {
     return `Odhad: ${result.estimate} z ${cfg.max} b, zápočet ${result.passed ? 'splněn' : 'nesplněn'}.`;
   }
 
+  // Tvoje kresba vedle vzorového grafu.
+  function compareGraphs(p, i) {
+    const d = drawings[i];
+    const mine = h(doc, 'div', { class: 'graph-side', 'data-role': 'my-drawing' }, h(doc, 'p', { class: 'reveal-label', text: 'Tvoje kresba' }));
+    if (d && d.strokes.length) mine.appendChild(drawingSvg(doc, d));
+    else mine.appendChild(h(doc, 'p', { class: 'exam-note', text: 'Na tabuli jsi nic nenakreslil.' }));
+    const ref = h(doc, 'div', { class: 'reveal-viz' });
+    drawReference(ref, p.answerSpec.reference);
+    const right = h(doc, 'div', { class: 'graph-side', 'data-role': 'ref-drawing' }, [h(doc, 'p', { class: 'reveal-label', text: 'Správně' }), ref]);
+    return h(doc, 'div', { class: 'graph-compare' }, [mine, right]);
+  }
+
   function renderReview() {
     el.textContent = '';
     const selfTotal = h(doc, 'p', { 'data-role': 'self-total' });
@@ -204,16 +226,21 @@ export function mountExam(el, kind, opts = {}) {
       review.appendChild(h(doc, 'h3', { text: 'Kreslené grafy: porovnej se vzorem' }));
       for (const i of selfIdx) {
         const p = problems[i];
-        const ref = h(doc, 'div', { class: 'reveal-viz' });
-        drawViz(ref, p.answerSpec.reference);
         const ok = h(doc, 'button', { type: 'button', class: 'btn', 'data-role': 'self-ok', text: 'Zvládl jsem', onclick: () => { selfMarks[i] = true; updateSelf(); } });
         const bad = h(doc, 'button', { type: 'button', class: 'btn btn-quiet', 'data-role': 'self-bad', text: 'Nezvládl jsem', onclick: () => { selfMarks[i] = false; updateSelf(); } });
         review.appendChild(h(doc, 'div', { class: 'exam-self' }, [
-          renderText(h(doc, 'div', { class: 'prompt-task prose' }), p.task || ''), ref, h(doc, 'div', { class: 'practice-buttons' }, [ok, bad]), solutionToggle(p),
+          renderText(h(doc, 'div', { class: 'prompt-task prose' }), p.task || ''), compareGraphs(p, i), h(doc, 'div', { class: 'practice-buttons' }, [ok, bad]), solutionToggle(p),
         ]));
       }
       review.appendChild(selfTotal);
       updateSelf();
+    }
+    const graphIdx = problems.map((p, i) => (p.answerSpec.kind !== 'whiteboard' && p.answerSpec.reference ? i : -1)).filter((i) => i >= 0);
+    if (graphIdx.length) {
+      review.appendChild(h(doc, 'h3', { text: 'Grafy z úloh: tvoje kresba a vzor' }));
+      for (const i of graphIdx) {
+        review.appendChild(h(doc, 'div', { class: 'exam-self' }, [renderText(h(doc, 'div', { class: 'prompt-task prose' }), problems[i].task || ''), compareGraphs(problems[i], i)]));
+      }
     }
     const wrong = problems.map((p, i) => [p, i]).filter(([p, i]) => p.answerSpec.kind !== 'whiteboard' && !result.perProblem[i].ok);
     if (wrong.length) {

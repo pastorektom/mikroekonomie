@@ -1,6 +1,10 @@
 // Kreslicí tabule: čistý zásobník tahů (bez DOM, testovatelný) + tenká vrstva nad <canvas>.
 // Kresba žije jen v paměti stránky, nikam se neposílá.
 import { h } from '../render.js';
+import { recognizeShape, snapLineAngle, createHoldDetector } from './shapes.js';
+
+const SHAPES_KEY = 'mikro.wb.shapes';
+const SHAPES_TIP = 'Přidrž konec tahu: narovná čáru nebo vytvoří kruh, ovál, čtverec, obdélník, trojúhelník';
 
 // Zásobník tahů. Historie akcí: přidání tahu nebo „smazat vše“; undo vrací akce zpět.
 export function createStrokeStore() {
@@ -41,7 +45,29 @@ export const INKS = [
 const PEN_W = 2.6;
 const ERASER_W = 22;
 
-export function mountWhiteboard(el, { onChange } = {}) {
+// Kresba jako SVG (bez plátna): pro přehled testu. Guma se kreslí bílou, protože papír je vždy bílý.
+export function drawingSvg(doc, { w, h: ht, strokes }) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = doc.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${w} ${ht}`);
+  svg.setAttribute('class', 'wb-drawing');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', 'Tvoje kresba z tabule');
+  const bg = doc.createElementNS(NS, 'rect');
+  for (const [k, v] of Object.entries({ x: 0, y: 0, width: w, height: ht, fill: '#ffffff' })) bg.setAttribute(k, String(v));
+  svg.appendChild(bg);
+  for (const s of strokes) {
+    const color = s.tool === 'eraser' ? '#ffffff' : (INKS.find((c) => c.id === s.color) || INKS[0]).css;
+    const width = s.tool === 'eraser' ? ERASER_W : PEN_W * 1.2;
+    const pts = s.points.map((p) => `${Math.round(p[0] * 10) / 10},${Math.round(p[1] * 10) / 10}`).join(' ');
+    const el = doc.createElementNS(NS, 'polyline');
+    for (const [k, v] of Object.entries({ points: s.points.length === 1 ? `${pts} ${pts}` : pts, fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) el.setAttribute(k, String(v));
+    svg.appendChild(el);
+  }
+  return svg;
+}
+
+export function mountWhiteboard(el, { onChange, clock: injected } = {}) {
   const doc = el.ownerDocument;
   const win = doc.defaultView;
   const store = createStrokeStore();
@@ -53,6 +79,16 @@ export function mountWhiteboard(el, { onChange } = {}) {
   let cssW = 0;
   let cssH = 0;
   let rect = null; // ohraničení plátna uložené při pointerdown
+  let shapesOn = true;
+  try { if (win.localStorage?.getItem(SHAPES_KEY) === '0') shapesOn = false; } catch { /* úložiště nemusí být dostupné */ }
+  const clock = injected || {
+    now: () => win.performance?.now?.() ?? Date.now(),
+    setTimeout: (f, ms) => win.setTimeout(f, ms),
+    clearTimeout: (id) => win.clearTimeout(id),
+  };
+  const hold = createHoldDetector();
+  let holdTimer = null;
+  let flashTimer = null;
 
   const canvas = h(doc, 'canvas', { class: 'wb-canvas', role: 'img', 'aria-label': 'Kreslicí plocha. Piš prstem, myší nebo perem.' });
   canvas.style.touchAction = 'none';
@@ -69,11 +105,18 @@ export function mountWhiteboard(el, { onChange } = {}) {
     b.style.setProperty('--ink-dot', c.css);
     return b;
   });
+  const shapesBtn = mk('wb-shapes', 'Tvary', 'Tvary: automatické narovnání tahu', () => {
+    shapesOn = !shapesOn;
+    try { win.localStorage?.setItem(SHAPES_KEY, shapesOn ? '1' : '0'); } catch { /* ignorováno */ }
+    if (!shapesOn) cancelHold();
+    sync();
+  });
+  shapesBtn.title = SHAPES_TIP;
   const undoBtn = mk('wb-undo', 'Zpět', 'Krok zpět', () => api.undo());
   const clearBtn = mk('wb-clear', 'Smazat vše', 'Smazat vše', () => api.clear());
   const gridBtn = mk('wb-grid', 'Mřížka', 'Zobrazit nebo skrýt mřížku', () => { grid = !grid; sync(); });
   const bar = h(doc, 'div', { class: 'wb-bar', role: 'toolbar', 'aria-label': 'Nástroje tabule' },
-    [penBtn, eraserBtn, ...colorBtns, undoBtn, clearBtn, gridBtn]);
+    [penBtn, eraserBtn, ...colorBtns, shapesBtn, undoBtn, clearBtn, gridBtn]);
   const root = h(doc, 'div', { class: 'wb' }, [bar, stage]);
   el.appendChild(root);
 
@@ -84,6 +127,7 @@ export function mountWhiteboard(el, { onChange } = {}) {
     eraserBtn.setAttribute('aria-pressed', String(tool === 'eraser'));
     colorBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(tool === 'pen' && INKS[i].id === color)));
     gridBtn.setAttribute('aria-pressed', String(grid));
+    shapesBtn.setAttribute('aria-pressed', String(shapesOn));
     stage.classList.toggle('wb-grid', grid);
     undoBtn.disabled = !store.canUndo;
     clearBtn.disabled = store.strokes.length === 0;
@@ -146,8 +190,45 @@ export function mountWhiteboard(el, { onChange } = {}) {
     return [e.clientX - r.left, e.clientY - r.top, e.pressure || 0.5];
   }
 
+  function cancelHold() {
+    if (holdTimer != null) { clock.clearTimeout(holdTimer); holdTimer = null; }
+  }
+  function armHold() {
+    cancelHold();
+    holdTimer = clock.setTimeout(onHold, hold.remaining(clock.now()));
+  }
+  function onHold() {
+    holdTimer = null;
+    if (!active || active.snap || !shapesOn || active.stroke.tool !== 'pen') return;
+    if (!hold.isHeld(clock.now())) { armHold(); return; }
+    trySnap();
+  }
+  // Po podržení zkusí z tahu udělat dokonalý tvar; když se nic nepozná, tah zůstane od ruky a čeká se dál.
+  function trySnap() {
+    const st = active.stroke;
+    const shape = recognizeShape(st.points.map((p) => ({ x: p[0], y: p[1] })));
+    if (!shape) return;
+    const pr = st.points.reduce((a, p) => a + p[2], 0) / st.points.length;
+    st.points = shape.points.map((p) => [p.x, p.y, pr]);
+    active.snap = { kind: shape.kind, start: shape.kind === 'line' ? shape.start : null, pr };
+    try { win.navigator?.vibrate?.(8); } catch { /* ignorováno */ }
+    root.classList.add('wb-snap');
+    if (flashTimer != null) clock.clearTimeout(flashTimer);
+    flashTimer = clock.setTimeout(() => { flashTimer = null; root.classList.remove('wb-snap'); }, 150);
+    redraw();
+  }
+  // Přímka po přichycení: začátek zůstává, konec následuje ukazatel (s přichycením k 0/45/90°).
+  function rubberBand(x, y) {
+    const { start, pr } = active.snap;
+    const e2 = snapLineAngle(start, { x, y }, 5);
+    active.stroke.points = [[start.x, start.y, pr], [e2.x, e2.y, pr]];
+    redraw();
+  }
+
   const end = (e) => {
     if (!active || (e.pointerId != null && e.pointerId !== active.id)) return;
+    cancelHold();
+    if (active.snap?.kind === 'line' && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) { const q = pt(e); rubberBand(q[0], q[1]); }
     const st = active.stroke;
     active = null;
     rect = null;
@@ -165,14 +246,23 @@ export function mountWhiteboard(el, { onChange } = {}) {
     rect = canvas.getBoundingClientRect();
     active = { id: e.pointerId, stroke: { tool, color, pressure: e.pointerType === 'pen', points: [pt(e)] } };
     if (ctx) drawStroke(ctx, active.stroke);
+    if (shapesOn && tool === 'pen') { hold.start(active.stroke.points[0][0], active.stroke.points[0][1], clock.now()); armHold(); }
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!active || e.pointerId !== active.id) return;
     e.preventDefault?.();
+    if (active.snap) {
+      if (active.snap.kind === 'line') { const q = pt(e); rubberBand(q[0], q[1]); }
+      return; // uzavřený tvar je pevný
+    }
     const from = active.stroke.points.length;
     const evs = e.getCoalescedEvents?.();
     for (const ev of (evs && evs.length ? evs : [e])) active.stroke.points.push(pt(ev));
     if (ctx) drawStroke(ctx, active.stroke, from);
+    if (shapesOn && active.stroke.tool === 'pen') {
+      const last = active.stroke.points.at(-1);
+      if (hold.move(last[0], last[1], clock.now())) armHold();
+    }
   });
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
@@ -186,6 +276,9 @@ export function mountWhiteboard(el, { onChange } = {}) {
 
   const api = {
     get strokeCount() { return store.strokes.length; },
+    get strokes() { return store.strokes; },
+    get shapesEnabled() { return shapesOn; },
+    snapshot() { return { w: cssW || 600, h: cssH || 300, strokes: store.strokes.slice() }; },
     exportPng() {
       try {
         const out = doc.createElement('canvas');
@@ -201,6 +294,7 @@ export function mountWhiteboard(el, { onChange } = {}) {
     clear() { store.clear(); changed(); },
     undo() { if (store.undo()) changed(); },
     destroy() {
+      cancelHold();
       ro?.disconnect();
       win.removeEventListener?.('resize', resize);
       root.remove();

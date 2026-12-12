@@ -160,3 +160,134 @@ test('whiteboard: „Nezvládl jsem“ zapíše correct:false', () => {
   assert.equal(calls[0].correct, false);
   assert.equal(JSON.parse(calls[0].answer).selfGraded, true);
 });
+
+function manualClock() {
+  let t = 1000;
+  let seq = 0;
+  const timers = new Map();
+  return {
+    now: () => t,
+    setTimeout(fn, ms) { const id = ++seq; timers.set(id, { fn, at: t + ms }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    advance(ms) {
+      const target = t + ms;
+      for (;;) {
+        const due = [...timers.entries()].filter(([, x]) => x.at <= target).sort((a, b) => a[1].at - b[1].at)[0];
+        if (!due) break;
+        timers.delete(due[0]);
+        t = Math.max(t, due[1].at);
+        due[1].fn();
+      }
+      t = target;
+    },
+  };
+}
+function shapeBoard() {
+  const { window } = new JSDOM('<!doctype html><div id="r"></div>', { url: 'http://localhost/' });
+  const el = window.document.getElementById('r');
+  const clock = manualClock();
+  const wb = mountWhiteboard(el, { clock });
+  const canvas = el.querySelector('canvas');
+  const fire = (type, props) => {
+    const e = new window.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(e, { pointerId: 1, clientX: 0, clientY: 0, pressure: 0.5, pointerType: 'mouse', button: 0, buttons: 1 }, props);
+    canvas.dispatchEvent(e);
+  };
+  const drawCircle = () => {
+    const rng = makeRng(5);
+    for (let i = 0; i <= 80; i++) {
+      const t = (i / 80) * Math.PI * 2 * 1.03;
+      const x = 200 + 80 * Math.cos(t) + (rng() - 0.5) * 5;
+      const y = 200 + 80 * Math.sin(t) + (rng() - 0.5) * 5;
+      if (i === 0) fire('pointerdown', { clientX: x, clientY: y });
+      else fire('pointermove', { clientX: x, clientY: y });
+      clock.advance(8);
+    }
+  };
+  return { window, el, wb, canvas, fire, clock, drawCircle };
+}
+
+test('tvary: tlačítko „Tvary“ je ve skupině nástrojů, defaultně zapnuté, přepíná a pamatuje si volbu', () => {
+  const { el, window } = shapeBoard();
+  const btn = el.querySelector('[data-role="wb-shapes"]');
+  assert.ok(btn);
+  assert.equal(btn.getAttribute('aria-pressed'), 'true');
+  assert.ok(btn.getAttribute('aria-label'));
+  assert.ok(btn.title.includes('kruh, ovál, čtverec, obdélník, trojúhelník'));
+  btn.click();
+  assert.equal(btn.getAttribute('aria-pressed'), 'false');
+  assert.equal(window.localStorage.getItem('mikro.wb.shapes'), '0');
+});
+
+test('tvary: podržení po kruhu nahradí tah dokonalým kruhem; jeden undo ho celý odstraní', () => {
+  const { wb, fire, clock, drawCircle, el } = shapeBoard();
+  drawCircle();
+  clock.advance(700);
+  fire('pointerup', { clientX: 280, clientY: 200 });
+  assert.equal(wb.strokeCount, 1);
+  const s = wb.strokes[0];
+  assert.ok(s.points.length >= 72, `body: ${s.points.length}`);
+  assert.deepEqual(s.points[0].slice(0, 2), s.points.at(-1).slice(0, 2));
+  const rs = s.points.map((p) => Math.hypot(p[0] - 200, p[1] - 200));
+  assert.ok(Math.max(...rs) - Math.min(...rs) < 8, 'dokonalý kruh');
+  wb.undo();
+  assert.equal(wb.strokeCount, 0);
+});
+
+test('tvary: bez podržení zůstane odřenoruční tah (mnoho bodů, šum)', () => {
+  const { wb, fire, drawCircle, clock } = shapeBoard();
+  drawCircle();
+  clock.advance(300);
+  fire('pointerup', { clientX: 280, clientY: 200 });
+  const rs = wb.strokes[0].points.map((p) => Math.hypot(p[0] - 200, p[1] - 200));
+  assert.ok(Math.max(...rs) - Math.min(...rs) > 3, 'šum zůstal');
+});
+
+test('tvary: pohyb časovač nuluje (400 ms + pohyb + 400 ms nespustí)', () => {
+  const { wb, fire, clock, drawCircle } = shapeBoard();
+  drawCircle();
+  clock.advance(400);
+  fire('pointermove', { clientX: 300, clientY: 230 });
+  clock.advance(400);
+  fire('pointerup', { clientX: 300, clientY: 230 });
+  const rs = wb.strokes[0].points.map((p) => Math.hypot(p[0] - 200, p[1] - 200));
+  assert.ok(Math.max(...rs) - Math.min(...rs) > 3);
+  assert.ok(wb.strokes[0].points.length > 72 - 1);
+});
+
+test('tvary: čára se po podržení narovná a konec následuje ukazatel (gumička s přichycením)', () => {
+  const { wb, fire, clock } = shapeBoard();
+  fire('pointerdown', { clientX: 50, clientY: 100 });
+  for (let x = 54; x <= 250; x += 4) { fire('pointermove', { clientX: x, clientY: 100 + (x % 8 === 0 ? 2 : -2) }); clock.advance(8); }
+  clock.advance(700);
+  fire('pointermove', { clientX: 300, clientY: 103 }); // konec se táhne dál, 3° od vodorovné
+  fire('pointerup', { clientX: 300, clientY: 103 });
+  const s = wb.strokes[0];
+  assert.equal(s.points.length, 2);
+  assert.deepEqual(s.points[0].slice(0, 2), [50, 100]);
+  assert.ok(Math.abs(s.points[1][1] - 100) < 1e-6, 'vodorovně');
+  assert.ok(s.points[1][0] > 290);
+  wb.undo();
+  assert.equal(wb.strokeCount, 0);
+});
+
+test('tvary: guma nikdy nepřichytává', () => {
+  const { wb, el, fire, clock, drawCircle } = shapeBoard();
+  el.querySelector('[data-role="wb-eraser"]').click();
+  drawCircle();
+  clock.advance(700);
+  fire('pointerup', { clientX: 280, clientY: 200 });
+  assert.equal(wb.strokes[0].tool, 'eraser');
+  const rs = wb.strokes[0].points.map((p) => Math.hypot(p[0] - 200, p[1] - 200));
+  assert.ok(Math.max(...rs) - Math.min(...rs) > 3);
+});
+
+test('tvary: vypnutý přepínač nepřichytává', () => {
+  const { wb, el, fire, clock, drawCircle } = shapeBoard();
+  el.querySelector('[data-role="wb-shapes"]').click();
+  drawCircle();
+  clock.advance(700);
+  fire('pointerup', { clientX: 280, clientY: 200 });
+  const rs = wb.strokes[0].points.map((p) => Math.hypot(p[0] - 200, p[1] - 200));
+  assert.ok(Math.max(...rs) - Math.min(...rs) > 3);
+});

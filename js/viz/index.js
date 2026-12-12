@@ -33,3 +33,15 @@ export function drawViz(target, viz, { join = false } = {}) {
   target.appendChild(frame);
   return true;
 }
+
+// Vzorové řešení úlohy: jeden graf, nebo seznam grafů (např. a, b, c). Vrací true, když se něco nakreslilo.
+export function drawReference(target, ref) {
+  if (!Array.isArray(ref)) return drawViz(target, ref);
+  disposeViz(target);
+  let any = false;
+  for (const v of ref) {
+    const slot = target.ownerDocument.createElement('div');
+    if (drawViz(slot, v)) { target.appendChild(slot); any = true; }
+  }
+  return any;
+}

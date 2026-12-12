@@ -211,3 +211,48 @@ test('přehled: u úlohy po částech je vidět, která část vyšla a která n
   assert.match(rows[3].textContent, /nevyplněno/);
   assert.doesNotMatch(rows[0].textContent, /Správně:/);
 });
+
+const withGraph = (points = 6) => ({ id: 'g', topic: 't', type: 'g', seed: 0, part: 'zapocet', points, task: 'Urči posun a nakresli graf', answerSpec: { kind: 'parts', reference: { kind: 'x', data: {} }, value: [{ id: 'a', label: 'a) Cena', value: 5 }] }, solution: [] });
+
+function draw(window, canvas, pts) {
+  pts.forEach(([x, y], i) => {
+    const e = new window.Event(i === 0 ? 'pointerdown' : i === pts.length - 1 ? 'pointerup' : 'pointermove', { bubbles: true, cancelable: true });
+    Object.assign(e, { pointerId: 1, clientX: x, clientY: y, pressure: 0.5, pointerType: 'mouse', button: 0, buttons: 1 });
+    canvas.dispatchEvent(e);
+  });
+}
+
+test('test: úloha po částech s grafem má pod odpověďmi tabuli na kreslení', () => {
+  const { el, click } = setup({ problems: [withGraph()] });
+  click('start');
+  assert.ok(el.querySelector('[data-q="0"] .practice-board canvas'), 'tabule u úlohy s grafem');
+});
+
+test('test: úloha po částech bez grafu tabuli nemá', () => {
+  const plain = { ...withGraph(), answerSpec: { kind: 'parts', value: [{ id: 'a', label: 'a) Cena', value: 5 }] } };
+  const { el, click } = setup({ problems: [plain] });
+  click('start');
+  assert.equal(el.querySelector('[data-q="0"] .practice-board'), null);
+});
+
+test('přehled: tvoje kresba je vidět vedle vzorového grafu (i když části vyšly)', () => {
+  const { el, click, q } = setup({ problems: [withGraph()] });
+  click('start');
+  const win = el.ownerDocument.defaultView;
+  draw(win, el.querySelector('[data-q="0"] canvas'), [[10, 10], [40, 20], [80, 60]]);
+  el.querySelectorAll('[data-q]')[0].querySelector('input').value = '5';
+  click('finish');
+  const cmp = q('[data-role="review"] .graph-compare');
+  assert.ok(cmp, 'srovnání kresby se vzorem');
+  assert.ok(cmp.querySelector('[data-role="my-drawing"] svg polyline'), 'moje kresba je nakreslená');
+  assert.ok(cmp.querySelector('[data-role="ref-drawing"]'), 'vedle je vzor');
+  assert.match(cmp.textContent, /Tvoje kresba/);
+  assert.match(cmp.textContent, /Správně/);
+});
+
+test('přehled: bez kresby je u grafu napsáno, že nic nenakreslil', () => {
+  const { el, click, q } = setup({ problems: [withGraph()] });
+  click('start');
+  click('finish');
+  assert.match(q('[data-role="review"] .graph-compare [data-role="my-drawing"]').textContent, /nic nenakreslil/i);
+});

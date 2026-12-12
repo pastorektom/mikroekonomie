@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { draw, drawEcon, curvePoints } from '../js/viz/econ.js';
-import { drawViz, VIZ_KINDS } from '../js/viz/index.js';
+import { drawViz, drawReference, VIZ_KINDS } from '../js/viz/index.js';
 
 const svgEl = () => {
   const { window } = new JSDOM('<!doctype html><div id="r"></div>');
@@ -111,4 +111,14 @@ test('econ: svorka se zadanou výškou y leží na té ceně, ne u vodorovné os
   const label = [...svg.querySelectorAll('text')].find((t) => t.textContent === 'převis');
   assert.ok(onPrice < onAxis - 100, `${onPrice} vs ${onAxis}`);
   assert.ok(Number(label.getAttribute('y')) > onPrice, 'popisek je pod svorkou');
+});
+
+test('drawReference: jeden graf i seznam grafů (u každého je vlastní rám)', () => {
+  const { host, doc } = svgEl();
+  assert.equal(drawReference(host, { kind: 'econ', data: market }), true);
+  assert.equal(host.querySelectorAll('.viz-board').length, 1);
+  const many = doc.createElement('div');
+  assert.equal(drawReference(many, [{ kind: 'econ', data: market }, { kind: 'econ', data: market }, { kind: 'x', data: {} }]), true);
+  assert.equal(many.querySelectorAll('.viz-board').length, 2, 'neznámý druh se přeskočí');
+  assert.equal(drawReference(doc.createElement('div'), []), false);
 });
