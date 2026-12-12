@@ -301,11 +301,12 @@ export const rozhodnutiTest = {
     const avc = 5 * int(rng, 6, 16);
     const afc = 5 * int(rng, 4, 10);
     const ac = avc + afc;
-    // dlouhodobý náklad bývá v testu pod i nad krátkodobým
+    // dlouhodobý náklad bývá v testu pod i nad krátkodobým; žádná cena se nesmí rovnat nákladu,
+    // protože při rovnosti je zisk nulový a „výroba se ziskem“ by byla sporná odpověď
     const above = rng() < 0.5;
-    const lac = above ? ac + 5 * int(rng, 1, 3) : ac - 5 * int(rng, 1, 3);
+    const lac = above ? ac + 5 * int(rng, 2, 4) : ac - 5 * int(rng, 2, 3);
     const hi = Math.max(lac, ac) + 5 * int(rng, 1, 4);
-    const mid = above ? ac : ac - 5;
+    const mid = above ? ac + 5 : ac - 5;
     // nad krátkodobým nákladem bývá nejnižší cena i jen ztrátová (jako ve druhém testu)
     const lo = above && rng() < 0.5 ? ac - 5 * int(rng, 1, 3) : avc - 5 * int(rng, 1, 4);
     return buildRozhodnuti({ lac, afc, avc, prices: [hi, mid, lo] });

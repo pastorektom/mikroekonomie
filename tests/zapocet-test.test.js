@@ -235,3 +235,12 @@ test('dva vstupy: losuje všechny tři doporučení, čísla vycházejí a v pos
   }
   assert.deepEqual([...seen].sort(), ['nic', 'vic-k', 'vic-l']);
 });
+
+test('vyrábět, nebo skončit: žádná cena se nerovná nákladům (při rovnosti je zisk nulový a odpověď by byla sporná)', () => {
+  for (let seed = 1; seed <= 1000; seed++) {
+    const { lac, afc, avc, prices } = rozhodnutiTest.generate(makeRng(seed)).data;
+    for (const p of prices) {
+      assert.ok(![lac, afc + avc, avc].includes(p), `seed ${seed}: cena ${p}, LAC ${lac}, AC ${afc + avc}, AVC ${avc}`);
+    }
+  }
+});
